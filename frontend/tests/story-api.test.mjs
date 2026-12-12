@@ -15,7 +15,10 @@ const { createPollingStorySubscription, StoryWaitTimeoutError } = await import(a
 const { validateRepositoryUrl } = await import(await moduleUrl("src/feature/enter-repository-url/model/validateRepositoryUrl.ts"));
 const requestUrl = await moduleUrl("src/shared/api/request.ts");
 const { ApiError } = await import(requestUrl);
-const { createStory, getStory } = await import(await moduleUrl("src/entities/story/api/story.ts", { "@/shared/api": requestUrl }));
+const adapterUrl = await moduleUrl("src/entities/story/model/adapter.ts");
+const { mapStory, mapStoryCreated } = await import(adapterUrl);
+const { createStory, getStory } = await import(await moduleUrl("src/entities/story/api/story.ts", { "@/shared/api": requestUrl, "../model/adapter": adapterUrl }));
+const dto = (status) => ({ storyId: "story-1", repo: { owner: "owner", name: "repo", headSha: "abc" }, status, title: null, chapters: [], characters: [], moral: null });
 const story = (status) => ({ id: "story-1", repo: "owner/repo", status, title: null, chapters: [] });
 
 for (const terminal of ["ready", "failed"]) {
@@ -118,13 +121,13 @@ test("repository URL validation normalizes clone URLs and rejects wrong targets/
 
 test("POST request body, GET ID encoding, no-store and cancellation signal", async (context) => {
   const requests = [];
-  context.mock.method(globalThis, "fetch", async (url, init) => { requests.push({ url, init }); return new Response(JSON.stringify(story("pending")), { status: 202 }); });
+  context.mock.method(globalThis, "fetch", async (url, init) => { requests.push({ url, init }); return new Response(JSON.stringify(init.method === "POST" ? { storyId: "story-1", status: "PENDING" } : dto("COLLECTING")), { status: init.method === "POST" ? 202 : 200 }); });
   const controller = new AbortController();
   await createStory("https://github.com/a/b", controller.signal);
   await getStory("id/with spaces", controller.signal);
   assert.ok(requests[0].url.endsWith("/api/stories"));
   assert.equal(requests[0].init.method, "POST");
-  assert.deepEqual(JSON.parse(requests[0].init.body), { repo_url: "https://github.com/a/b" });
+  assert.deepEqual(JSON.parse(requests[0].init.body), { repoUrl: "https://github.com/a/b", style: "TRADITIONAL" });
   assert.equal(requests[0].init.signal, controller.signal);
   assert.ok(requests[1].url.endsWith("/api/stories/id%2Fwith%20spaces"));
   assert.equal(requests[1].init.cache, "no-store");
@@ -137,5 +140,23 @@ test("501 is an API error, never a fake success", async (context) => {
 
 test("invalid response ID/status is rejected before navigating or polling forever", async (context) => {
   context.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ ...story("unknown"), id: "" })));
-  await assert.rejects(createStory("https://github.com/a/b"), /Invalid story response/);
+  await assert.rejects(createStory("https://github.com/a/b"), /Invalid story/);
+});
+
+
+test("creation maps storyId and every BE status without expecting a full story", () => {
+  for (const stage of ["PENDING", "COLLECTING", "SPLITTING", "WRITING", "DRAWING", "DONE", "FAILED"]) {
+    assert.deepEqual(mapStoryCreated({ storyId: "id", status: stage }), { id: "id", stage, status: stage === "DONE" ? "ready" : stage === "FAILED" ? "failed" : "pending" });
+  }
+});
+
+test("GET/SSE adapter orders chapters and images for the book viewer", () => {
+  const mapped = mapStory({ ...dto("DONE"), chapters: [
+    { order: 2, title: "두 번째", content: "둘", images: ["https://assets/3.png"] },
+    { order: 1, title: "첫 번째", content: "하나", images: ["https://assets/1.png", "https://assets/2.png"] },
+  ] });
+  assert.equal(mapped.status, "ready");
+  assert.equal(mapped.repo, "owner/repo");
+  assert.deepEqual(mapped.pages.map((page) => page.src), ["https://assets/1.png", "https://assets/2.png", "https://assets/3.png"]);
+  assert.equal(mapped.chapters[0].body, "하나");
 });

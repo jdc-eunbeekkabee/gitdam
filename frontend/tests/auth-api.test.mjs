@@ -10,7 +10,7 @@ async function moduleUrl(path, imports = {}) {
   return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
 }
 const clientUrl = await moduleUrl("src/shared/api/request.ts");
-const { signIn, signUp } = await import(await moduleUrl("src/entities/user/api/auth.ts", { "@/shared/api": clientUrl }));
+const { signIn, signUp, getCurrentUser, signOut } = await import(await moduleUrl("src/entities/user/api/auth.ts", { "@/shared/api": clientUrl }));
 const { getAuthErrorMessage } = await import(await moduleUrl("src/feature/auth/model/error-message.ts", { "@/shared/api": clientUrl }));
 const { validateAuthFields } = await import(await moduleUrl("src/feature/auth/model/validation.ts"));
 const user = { userId: "user-1", email: "reader@example.com", nickname: "김" };
@@ -68,4 +68,31 @@ test("confirmation and minimum length are enforced only when signing up", () => 
   assert.deepEqual(validateAuthFields("login", { ...input, password: "short", confirmation: "" }, true), {});
   assert.ok(validateAuthFields("login", { ...input, password: "" }, true).password);
   assert.ok(validateAuthFields("login", input, false).email);
+});
+
+
+test("me restores the logged-in user and requests fresh data", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.ok(url.endsWith("/api/me"));
+    assert.equal(init.credentials, "include");
+    assert.equal(init.cache, "no-store");
+    return new Response(JSON.stringify(user));
+  });
+  assert.deepEqual(await getCurrentUser(), user);
+});
+
+test("me treats only 401 as signed out, not a server failure", async (context) => {
+  const mock = context.mock.method(globalThis, "fetch", async () => new Response("{}", { status: 401 }));
+  assert.equal(await getCurrentUser(), null);
+  mock.mock.mockImplementation(async () => new Response("{}", { status: 500 }));
+  await assert.rejects(getCurrentUser(), (error) => error.status === 500);
+});
+
+test("signout accepts 204 with no JSON body and sends the session cookie", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.ok(url.endsWith("/api/signout"));
+    assert.equal(init.credentials, "include");
+    return new Response(null, { status: 204 });
+  });
+  assert.equal(await signOut(), undefined);
 });

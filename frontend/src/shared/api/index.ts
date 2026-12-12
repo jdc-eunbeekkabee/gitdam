@@ -1,1 +1,1 @@
-export { request, ApiError } from "./request";
+export { request, ApiError, apiUrl } from "./request";

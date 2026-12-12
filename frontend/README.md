@@ -43,24 +43,13 @@ import { request } from "@/shared/api";
 
 ## 동화 읽기
 
-- `/stories/[id]`: `GET /api/stories/{id}`를 조회합니다. `pending`이면 3초 간격으로 확인하며, `ready` 또는 `failed`에서 멈춥니다. 5분 대기 후에는 수동 재확인으로 전환하며 개별 요청 제한은 15초입니다.
-- `/stories/preview`: BE 없이 확인하는 8장(표지·본문 6장·뒤표지)의 이미지 목업 동화책입니다. 실제 생성 결과와 구분하여 표시합니다.
-- `feature/read-story`의 `StoryBook`은 조회 상태를, `StoryReader`는 이미지 책 화면을 담당합니다. 공용 `shared/ui/flip-book`이 page-flip 엔진의 모서리 드래그·클릭·터치·방향키 조작, 그림자, 반응형 양면/단면 보기를 제공합니다. 모션 감소 설정에서는 버튼·방향키로 즉시 전환합니다.
-- 메인에서 GitHub 저장소 URL을 제출하면 `POST /api/stories`를 호출하고 반환된 ID의 `/stories/{id}`로 이동합니다. `.git` 및 끝 슬래시를 정리하며 키·토큰이나 저장소 내부 경로는 받지 않습니다.
-
-### 이미지 응답 연결 (FE 제안, BE 계약 확정 전)
-
-```ts
-pages: [
-  { src: "/assets/cover.webp", alt: "표지 설명", density: "hard" },
-  { src: "/assets/page-01.webp", alt: "첫 장의 내용" },
-  { src: "/assets/back.webp", alt: "뒤표지 설명", density: "hard" },
-]
-```
-
-`Story.pages`는 현재 FE의 선택 필드입니다. BE 스키마는 변경하지 않았으며 실제 응답 확정 후 어댑터를 연결해야 합니다. 이미지 목록이 없을 때 목업을 실제 결과처럼 표시하지 않습니다. `src` 순서가 페이지 순서이며, `alt`는 이미지 내 본문을 설명하는 접근성 텍스트입니다. 페이지 비율은 3:4이며 다른 비율도 잘리지 않게 contain 처리합니다. 실서비스에서는 이미지에 클라이언트가 접근 가능한 URL이 필요합니다.
-
-목업 원본은 `public/mock/storybook/*.svg`입니다. 모두 로컬 픽셀 아트 이미지로 네트워크 외부 에셋에 의존하지 않습니다. [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7을 사용합니다. `shared/ui/flip-book/page-flip.d.ts`는 패키지에 선언 파일이 없어 실제 사용하는 공개 API만 명시한 타입입니다.
+- 메인 URL 제출: `POST /api/stories`에 `{ repoUrl, style: "TRADITIONAL" }`를 전송합니다. 로그인 쿠키가 필요합니다.
+- 생성 응답 `{ storyId, status }`를 FE의 `{ id, status, stage }`로 변환하고 `/stories/{id}`로 이동합니다.
+- `/stories/[id]`: GET으로 현재 상태를 조회하고 생성 중이면 `/api/stories/{id}/events`의 SSE를 구독합니다. 수집·분할·글쓰기·그림 생성 단계를 화면에 표시합니다.
+- `/stories/preview`: BE 없이 확인하는 표지·본문 6장·뒤표지의 이미지 목업입니다.
+- `model/adapter.ts`에서 BE의 대문자 상태를 `pending / ready / failed`로 정규화하며 원래 단계도 유지합니다. `chapters`를 `order` 순서로 정렬하고 `images`를 이미지 책의 `pages`로 변환합니다.
+- `shared/ui/flip-book`은 [StPageFlip](https://github.com/Nodlik/StPageFlip)의 종이 접힘·드래그·터치·방향키 조작을 제공합니다. 이미지는 저장하지 않고 매번 최신 서명 URL을 사용합니다.
+- 목업 원본은 `public/mock/storybook/*.svg`입니다. 실제 결과에 그림이 없으면 빈 결과 안내를 표시합니다.
 
 ## 로그인·회원가입 화면
 
@@ -71,20 +60,19 @@ pages: [
 - 가입 성공은 로그인과 구분합니다. 가입 완료 화면에서 로그인으로 이동하며, 로그인 성공 시 메인으로 이동합니다. 409(이메일 중복), 401(잘못된 로그인 정보), 422, 네트워크 오류를 안내합니다.
 - 공통 HTTP 클라이언트가 `credentials: "include"`를 기본값으로 사용해 로그인 시 받은 HttpOnly 쿠키를 이후 API 요청에도 전송합니다. 세션 토큰이나 비밀번호를 JS 저장소에 보관하지 않습니다.
 - 쿠키 인증이므로 FE·BE는 동일한 호스트 이름(예: 둘 다 localhost)을 사용하고 BE CORS에 실제 FE origin을 허용해야 합니다. 운영 환경은 BE 쿠키 정책과 도메인 설정을 맞춰야 합니다.
-- 현재 BE에 내 정보 조회 API가 없어 새로고침 시 사용자 프로필 복원이나 헤더 회원 메뉴 전환은 이번 연결 범위에 포함하지 않습니다. 쿠키의 실제 인증 여부는 BE에서 판단합니다.
+- 메인 헤더는 `GET /api/me`로 세션을 복원하고 로그인 상태에서는 닉네임·로그아웃을 표시합니다. `GET /api/signout`의 204 응답 처리 후 비회원 메뉴로 전환합니다. 창 포커스를 되찾을 때도 세션을 재확인합니다. 401만 비회원으로 간주하며 네트워크 오류는 재확인 버튼을 표시합니다.
 - 검증: `node --test tests/auth-api.test.mjs`. 실제 BE 쿠키 흐름도 임시 MongoDB에서 FastAPI TestClient로 별도 검증할 수 있습니다.
 
 ## 동화 API 훅과 상태 구독
 
-- `feature/enter-repository-url`의 `useCreateStory()`: `create(repoUrl)`, `state`, `isPending`을 제공합니다. 동시 제출을 막고, 30초 요청 제한과 언마운트 시 취소를 처리합니다. POST는 자동 재시도하지 않습니다. 실패나 타임아웃 후 재요청 시 중복 작업 방지는 BE의 멱등성 정책이 필요합니다.
-- `feature/read-story`의 `useStory(storyId)`: `state`, `refetch()`를 제공합니다. 상태는 `loading / pending / ready / failed / error / timeout`입니다. ID 변경·언마운트·재시도 시 이전 구독을 해제하고 늦은 응답을 무시합니다.
-- `entities/story/api/watch-story.ts`: 전송 방식 선택 지점입니다. 현재 `createPollingStorySubscription({ getStory })`를 사용합니다. 3초 간격(응답 이후) 조회, 요청당 15초, 전체 관찰 5분 제한이며 요청을 겹쳐 보내지 않습니다. 완료·실패·오류에서는 중단합니다.
-- `shared/api`: 공통 HTTP 요청과 상태 코드를 보존하는 `ApiError`를 정의합니다. 도메인별 요청·오류 안내는 `entities/story`가 담당합니다.
+- `useCreateStory()`는 중복 제출을 막고 30초 요청 제한·언마운트 취소를 처리합니다. POST는 자동 재시도하지 않습니다.
+- `useStory(storyId)`는 `state`, `refetch()`를 제공하고 ID 변경·언마운트 시 구독을 해제합니다.
+- `watch-story.ts`는 SSE 구현을 선택합니다. 구독 계약은 `(id, { onStory, onError }) => unsubscribe`입니다. 기존 폴링 구현도 별도 모듈에 유지합니다.
+- 최초 GET으로 상태 및 접근 권한을 확인합니다. 진행 중이면 쿠키를 포함한 EventSource로 전체 동화 JSON을 수신합니다. DONE/FAILED에서는 연결을 닫습니다.
+- SSE 오류 시 스트림을 닫고 GET으로 오류 원인 및 현재 상태를 확인합니다. 1초 후 복구를 최대 3회 시도하고 전체 관찰은 5분으로 제한합니다. GET 요청당 제한은 15초입니다. 중단 후 다시 불러오기로 재구독할 수 있습니다.
+- `shared/api`의 `request`는 쿠키를 전송하고 204 응답을 처리합니다. `apiUrl`을 통해 HTTP와 SSE가 같은 서버 주소를 사용합니다.
+- `NEXT_PUBLIC_API_URL`은 `/api`를 제외한 BE 주소입니다. FE 실제 origin이 BE CORS에 있어야 합니다.
 
-### SSE 전환 지점
+현재 BE API 라우트는 구현되어 있지만 `cluster_commits`, `create_llm`, 그림 생성 등 파이프라인 내부의 일부 함수는 여전히 미구현입니다. FE 응답 연결과 실제 AI 산출물 생성 완료를 구분해야 합니다.
 
-`StorySubscription` 계약은 `(storyId, { onStory, onError }) => unsubscribe`입니다. BE 이벤트 형식이 확정되면 SSE 어댑터가 이 계약을 구현하고 `watch-story.ts`의 선택만 바꾸면 됩니다. SSE가 상태 알림만 보낼 경우 초기 접속·완료·재접속 시 `getStory(id)`로 저장된 결과를 조회한 뒤 `onStory`로 전달합니다. 연결 해제 시 EventSource와 진행 중인 GET을 정리하고, 완료·실패 시 스트림을 닫아야 합니다. 화면과 훅은 폴링 타이머나 EventSource를 직접 다루지 않습니다.
-
-현재 main의 BE 생성·조회 핸들러는 501을 반환합니다. FE는 이를 성공 처리하지 않고 안내를 표시합니다. 실제 생성·조회와 이미지 응답은 BE 구현 이후 동작합니다. `NEXT_PUBLIC_API_URL`은 `/api`를 제외한 서버 주소이며, FE의 실제 origin이 BE CORS 허용 목록에 있어야 합니다.
-
-검증: `node --test tests/story-api.test.mjs` (기존 TypeScript 의존성을 활용하며 추가 패키지는 필요하지 않음). 외부 호출 없이 요청 형식, 폴링 종료·취소·타임아웃·재시도, URL 검증을 확인합니다.
+검증: `node --test tests/*.test.mjs`. GET/POST/SSE 응답 변환, 구독 종료·취소·복구, 세션 조회·204 로그아웃을 검증합니다. 실제 BE JSON 규격도 별도 임시 DB의 TestClient로 확인하며 외부 GitHub/AI 호출은 하지 않습니다.
