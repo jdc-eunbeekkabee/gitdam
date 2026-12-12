@@ -1,0 +1,10 @@
+# 사용자 요청으로 검증한 LLM 전달용 스냅샷만 커밋한다.
+*
+!.gitignore
+!pesc-mate/
+!pesc-mate/README.md
+!pesc-mate/analysis.json
+!pesc-mate/llm_context.json
+!pesc-mate/events.jsonl
+!pesc-mate/documents.jsonl
+!pesc-mate/manifest.json

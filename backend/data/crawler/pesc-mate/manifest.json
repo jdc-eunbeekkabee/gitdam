@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/PECS-MATE/pesc-mate",
+  "snapshot_sha": "0d03afcf42c3e9355f81cb499d0eff01ee804cb8",
+  "collected_at": "2026-12-12T08:50:55.122533+00:00",
+  "total_commits": 387,
+  "event_count": 81,
+  "document_count": 390,
+  "rag_chunk_count": 394,
+  "chunk_size_chars": 2000,
+  "overlap_chars": 100,
+  "files": [
+    "analysis.json",
+    "llm_context.json",
+    "events.jsonl",
+    "documents.jsonl"
+  ]
+}
