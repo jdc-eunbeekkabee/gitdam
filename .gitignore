@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+# 원문 references.json에서 재생성하는 문체 검색 청크
+backend/data/folktales/*.jsonl
