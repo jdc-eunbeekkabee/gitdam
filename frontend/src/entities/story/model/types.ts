@@ -5,6 +5,12 @@ export interface StoryCreated { id: string; status: StoryStatus; stage: StorySta
 
 export type StoryStatus = "pending" | "ready" | "failed";
 
+export interface StorySummary extends StoryCreated {
+  title: string | null;
+  repo: string;
+  createdAt: string;
+}
+
 export interface Chapter {
   title: string;
   body: string;

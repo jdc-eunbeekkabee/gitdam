@@ -48,6 +48,7 @@ export function StoryBook({ storyId }: { storyId: string }) {
             다시 불러오기
           </button>
         )}
+        <Link href="/stories" className={styles.textLink}>서재로 돌아가기</Link>
         <Link href="/" className={styles.textLink}>처음으로 돌아가기</Link>
       </div>
     </main>

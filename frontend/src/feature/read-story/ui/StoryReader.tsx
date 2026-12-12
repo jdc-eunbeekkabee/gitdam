@@ -10,7 +10,9 @@ export function StoryReader({ story, preview = false }: { story: Story; preview?
     <div className={styles.reader}>
       <header className={styles.header}>
         <Link href="/" className={styles.brand}>gitdam<span className={styles.seal} aria-hidden="true">담</span></Link>
-        <Link href="/" className={styles.textLink}>책 덮기 ↗</Link>
+        <Link href={preview ? "/" : "/stories"} className={styles.textLink}>
+          {preview ? "책 덮기 ↗" : "서재로 돌아가기"}
+        </Link>
       </header>
       <main className={styles.readingRoom}>
         <div className={styles.intro}>
