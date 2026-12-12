@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     minio_bucket: str = "gitdam-media"
     minio_secure: bool = False
     github_token: str = ""
+    cookie_secure: bool = False  # HTTPS로 배포하면 true
     cors_origins: list[str] = ["http://localhost:3000"]
 
 

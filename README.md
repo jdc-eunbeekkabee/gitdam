@@ -33,15 +33,16 @@ npm run dev
 
 MinIO 웹 콘솔은 http://localhost:9001 이고 로컬 계정은 `minioadmin` / `minioadmin`이다. 버킷은 백엔드가 시작할 때 없으면 만든다.
 
-백엔드 테스트는 `backend`에서 `uv run pytest`로 돌린다.
+백엔드 테스트는 MongoDB를 띄운 상태에서 `backend` 폴더의 `uv run pytest`로 돌린다.
 
 ## 구조와 담당
 
 ```
 backend/
   app/
-    api/stories.py           API 엔드포인트
-    core/                    설정, DB와 미디어 저장소 연결
+    api/stories.py           동화 API
+    api/auth.py              회원가입, 로그인, 로그아웃 API
+    core/                    설정, 로그인 세션, DB와 미디어 저장소 연결
     schemas/story.py         프론트와 주고받는 형식
     schemas/history.py       파이프라인 단계 사이의 형식
     services/github.py       GitHub 수집
@@ -72,7 +73,10 @@ frontend/
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
+| POST | `/api/signup` | 회원가입 |
+| POST | `/api/signin` | 로그인. 7일간 쿠키로 유지한다 |
+| GET | `/api/signout` | 로그아웃 |
 | POST | `/api/stories` | `{"repo_url": "..."}`로 동화 생성을 시작한다 |
 | GET | `/api/stories/{id}` | 동화를 조회한다. `status`는 `pending`, `ready`, `failed` 중 하나다 |
 
-두 엔드포인트는 아직 501을 반환한다.
+`/api/stories` 엔드포인트는 아직 501을 반환한다.
