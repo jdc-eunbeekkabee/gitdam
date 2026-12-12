@@ -1,0 +1,90 @@
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
+  gap: var(--space-7) var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.book {
+  display: block;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cover {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-5);
+  border: var(--border-thin) solid var(--border-input);
+  border-left: var(--space-2) solid var(--accent-primary);
+  border-radius: var(--radius-small) var(--radius-control) var(--radius-control) var(--radius-small);
+  background: var(--surface-book);
+  box-shadow: var(--shadow-book);
+}
+
+.shelf li:nth-child(3n + 2) .cover { border-left-color: var(--art-pine-light); }
+.shelf li:nth-child(3n) .cover { border-left-color: var(--accent-seal); }
+
+.cover h2 {
+  font-family: var(--type-serif);
+  font-size: clamp(21px, 3vw, var(--text-heading-small));
+  line-height: var(--leading-heading);
+  word-break: keep-all;
+}
+
+.book:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+
+.status {
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-thin) solid currentColor;
+  border-radius: var(--radius-small);
+  color: var(--text-story);
+  font-size: var(--text-xs);
+}
+
+.status[data-status="ready"] { color: var(--art-pine); }
+.status[data-status="failed"] { color: var(--text-error); }
+
+.details {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-1) 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.details time { font-size: var(--text-xs); }
+
+.notice {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-5);
+  border: var(--border-thin) dashed var(--border-input);
+  border-radius: var(--radius-control);
+  background: var(--surface-book);
+  text-align: center;
+}
+
+.action {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-small);
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  cursor: pointer;
+}
+
+.action:hover { background: var(--accent-hover); }
+
+.book:focus-visible, .action:focus-visible {
+  outline: var(--focus-width) solid var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}

@@ -1,6 +1,10 @@
 import { request } from "@/shared/api";
-import type { Story, StoryCreated } from "../model/types";
-import { mapStory, mapStoryCreated } from "../model/adapter";
+import type { Story, StoryCreated, StorySummary } from "../model/types";
+import { mapStory, mapStoryCreated, mapStoryList } from "../model/adapter";
+
+export async function listStories(signal?: AbortSignal): Promise<StorySummary[]> {
+  return mapStoryList(await request<unknown>("/stories", { signal, cache: "no-store" }));
+}
 
 export async function createStory(repoUrl: string, signal?: AbortSignal): Promise<StoryCreated> {
   return mapStoryCreated(await request<unknown>("/stories", {

@@ -17,7 +17,7 @@ const requestUrl = await moduleUrl("src/shared/api/request.ts");
 const { ApiError } = await import(requestUrl);
 const adapterUrl = await moduleUrl("src/entities/story/model/adapter.ts");
 const { mapStory, mapStoryCreated } = await import(adapterUrl);
-const { createStory, getStory } = await import(await moduleUrl("src/entities/story/api/story.ts", { "@/shared/api": requestUrl, "../model/adapter": adapterUrl }));
+const { createStory, getStory, listStories } = await import(await moduleUrl("src/entities/story/api/story.ts", { "@/shared/api": requestUrl, "../model/adapter": adapterUrl }));
 const dto = (status) => ({ storyId: "story-1", repo: { owner: "owner", name: "repo", headSha: "abc" }, status, title: null, chapters: [], characters: [], moral: null });
 const story = (status) => ({ id: "story-1", repo: "owner/repo", status, title: null, chapters: [] });
 
@@ -136,6 +136,31 @@ test("POST request body, GET ID encoding, no-store and cancellation signal", asy
 test("501 is an API error, never a fake success", async (context) => {
   context.mock.method(globalThis, "fetch", async () => new Response("not implemented", { status: 501 }));
   await assert.rejects(createStory("https://github.com/a/b"), (error) => error instanceof ApiError && error.status === 501);
+});
+
+test("library loads authenticated summaries without chapter data", async (context) => {
+  const createdAt = "2026-12-12T00:00:00Z";
+  const responses = [
+    Response.json([
+      { storyId: "done", status: "DONE", title: "달빛 이야기", repo: { owner: "owner", name: "repo" }, createdAt },
+      { storyId: "failed", status: "FAILED", title: null, repo: { owner: "owner", name: "repo" }, createdAt },
+    ]),
+    Response.json([]),
+    new Response(null, { status: 401 }),
+  ];
+  context.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.ok(url.endsWith("/api/stories"));
+    assert.equal(init.credentials, "include");
+    assert.equal(init.cache, "no-store");
+    return responses.shift();
+  });
+
+  assert.deepEqual(await listStories(), [
+    { id: "done", stage: "DONE", status: "ready", title: "달빛 이야기", repo: "owner/repo", createdAt },
+    { id: "failed", stage: "FAILED", status: "failed", title: null, repo: "owner/repo", createdAt },
+  ]);
+  assert.deepEqual(await listStories(), []);
+  await assert.rejects(listStories(), (error) => error instanceof ApiError && error.status === 401);
 });
 
 test("invalid response ID/status is rejected before navigating or polling forever", async (context) => {

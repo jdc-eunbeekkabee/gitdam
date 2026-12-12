@@ -1,4 +1,4 @@
-import type { Story, StoryCreated, StoryStage, StoryStatus } from "./types";
+import type { Story, StoryCreated, StoryStage, StoryStatus, StorySummary } from "./types";
 
 const stages: readonly string[] = ["PENDING", "COLLECTING", "SPLITTING", "WRITING", "DRAWING", "DONE", "FAILED"];
 function record(value: unknown): Record<string, unknown> {
@@ -21,10 +21,27 @@ export function mapStoryCreated(value: unknown): StoryCreated {
   return { id, ...status(dto.status) };
 }
 
+function storyMetadata(dto: Record<string, unknown>) {
+  const repo = record(dto.repo);
+  return {
+    title: dto.title === null ? null : text(dto.title),
+    repo: `${text(repo.owner)}/${text(repo.name)}`,
+  };
+}
+
+export function mapStoryList(value: unknown): StorySummary[] {
+  if (!Array.isArray(value)) throw new Error("Invalid story list");
+  return value.map((item) => {
+    const dto = record(item);
+    const createdAt = text(dto.createdAt);
+    if (!Number.isFinite(Date.parse(createdAt))) throw new Error("Invalid story date");
+    return { ...mapStoryCreated(dto), ...storyMetadata(dto), createdAt };
+  });
+}
+
 export function mapStory(value: unknown): Story {
   const dto = record(value);
   const created = mapStoryCreated(dto);
-  const repo = record(dto.repo);
   if (!Array.isArray(dto.chapters)) throw new Error("Invalid story chapters");
   const chapters = dto.chapters.map((value) => {
     const chapter = record(value);
@@ -33,8 +50,7 @@ export function mapStory(value: unknown): Story {
   }).sort((a, b) => a.order - b.order);
   return {
     ...created,
-    title: dto.title === null ? null : text(dto.title),
-    repo: `${text(repo.owner)}/${text(repo.name)}`,
+    ...storyMetadata(dto),
     chapters: chapters.map((chapter) => ({ title: chapter.title, body: chapter.content, commit_shas: [] })),
     pages: chapters.flatMap((chapter) => chapter.images.map((src, index) => ({ src, alt: `${chapter.title} · ${index + 1}번째 그림. ${chapter.content}` }))),
   };
