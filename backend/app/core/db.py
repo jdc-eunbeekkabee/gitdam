@@ -8,7 +8,17 @@ def get_db(request: Request) -> AsyncDatabase:
 
 
 async def init_db(db: AsyncDatabase) -> None:
-    """서버가 시작할 때 인덱스를 만든다."""
+    """서버가 시작할 때 인덱스를 만들고 중단된 작업을 정리한다."""
+    # 캐시 키. 같은 레포를 동시에 요청해도 동화가 하나만 생긴다.
+    await db.stories.create_index(
+        [("repo.owner", 1), ("repo.name", 1), ("repo.headSha", 1), ("style", 1)], unique=True
+    )
+    await db.stories.create_index([("userIds", 1), ("createdAt", -1)])
     await db.users.create_index("email", unique=True)
-    # 만료된 세션을 자동으로 지운다
     await db.sessions.create_index("expiresAt", expireAfterSeconds=0)
+
+    # 생성 작업은 서버 프로세스 안에서 돌기 때문에 재시작하면 사라진다.
+    # 서버를 여러 프로세스로 띄우면 다른 프로세스의 작업까지 FAILED가 되므로 그때는 바꿔야 한다.
+    await db.stories.update_many(
+        {"status": {"$nin": ["DONE", "FAILED"]}}, {"$set": {"status": "FAILED"}}
+    )
