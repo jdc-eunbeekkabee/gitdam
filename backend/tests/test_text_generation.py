@@ -11,6 +11,7 @@ from app.schemas.history import Commit, CommitCluster, RepoHistory
 from app.services.clustering import cluster_commits
 from app.services.github import CollectedHistory
 from app.services.storyteller import (
+    THEME_BASES,
     _position_rules,
     plan_story,
     summarize_cluster,
@@ -95,6 +96,21 @@ class FakeLLM:
                     ]
                 }
             )
+        if "bases" in value:
+            return json.dumps(
+                {
+                    "candidates": [
+                        {
+                            "basis": basis,
+                            "theme": f"{basis} 이야기",
+                            "setting": "나루터",
+                            "central_object": "뱃삯 장부",
+                            "evidence": "기능 추가 기록",
+                        }
+                        for basis in value["bases"]
+                    ]
+                }
+            )
         if "chapters" in value:
             return json.dumps(
                 {
@@ -103,9 +119,14 @@ class FakeLLM:
                     "characters": [{"login": "dev", "role": "지도 장인"}],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
+                    "theme_basis": "목적",
                     "premise": "마을의 길을 잇는 일",
                     "outline": [
-                        {"title": f"장 {i}", "scene": f"장면 {i}"}
+                        {
+                            "title": f"장 {i}",
+                            "scene": f"장면 {i}",
+                            "change": f"변화 {i}",
+                        }
                         for i in range(len(value["chapters"]))
                     ],
                 }
@@ -137,6 +158,7 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         assert llm.inputs[-1]["story_plan"]["characters"] == ["지도 장인"]
         assert llm.inputs[-1]["story_so_far"] == ["장면 0"]
         assert llm.inputs[-1]["current_scene"] == "장면 1"
+        assert llm.inputs[-1]["change"] == "변화 1"
         assert llm.inputs[-1]["next_scene"] is None
 
     asyncio.run(run())
@@ -194,6 +216,31 @@ def test_fake_evidence_rejected_after_one_repair():
     with pytest.raises(ValueError, match="검증 실패: 사실 요약 근거 오류"):
         asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
     assert llm.calls == 2
+
+
+def test_plan_receives_readme_intro_without_badges():
+    history = CollectedHistory(
+        repo="a/b",
+        commits=commits(1),
+        repository={
+            "readme": "# 길잡이\n\n![Java](https://img/java)\n"
+            "[![CI](https://img/ci)](https://ci)\n<p>길을 찾아 주는 서비스</p>"
+        },
+    )
+    llm = FakeLLM()
+    asyncio.run(plan_story(history, cluster_commits(history), [[]], llm))
+    assert (
+        llm.inputs[0]["readme_purpose_reference_only"]
+        == "# 길잡이\n길을 찾아 주는 서비스"
+    )
+
+
+def test_plan_chooses_from_one_theme_per_basis():
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    llm = FakeLLM()
+    asyncio.run(plan_story(history, cluster_commits(history), [[]], llm))
+    candidates = llm.inputs[-1]["theme_candidates"]
+    assert [c["basis"] for c in candidates] == list(THEME_BASES)
 
 
 def test_only_last_chapter_concludes_the_story():
