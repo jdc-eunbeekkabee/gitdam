@@ -8,6 +8,30 @@
 .book { margin: auto; }
 .leaf { overflow: hidden; background: var(--surface-book); border: 1px solid #9f8f6a50; box-shadow: inset 0 0 0 1px #fff7; }
 .leaf img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.textPage {
+  height: 100%;
+  overflow-y: auto;
+  padding: clamp(var(--space-5), 4vw, var(--space-10));
+  color: var(--text-primary);
+  font-family: var(--type-serif);
+  overflow-wrap: anywhere;
+  overscroll-behavior-y: contain;
+}
+.textPage:focus-visible {
+  outline: var(--focus-width) solid var(--focus-outline);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.textPage h2 {
+  margin: 0 0 var(--space-4);
+  color: var(--text-story);
+  font-size: var(--text-heading-small);
+  line-height: var(--leading-heading);
+}
+.textPage p {
+  font-size: var(--text-base);
+  line-height: var(--leading-story);
+  white-space: pre-wrap;
+}
 .leaf::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #463c2c18, transparent 9%, transparent 94%, #463c2c08); }
 .leaf:global(.--left)::after { background: linear-gradient(90deg, #463c2c08, transparent 6%, transparent 88%, #463c2c26); }
 .leaf:global(.--hard) { border: 2px solid #817753; }

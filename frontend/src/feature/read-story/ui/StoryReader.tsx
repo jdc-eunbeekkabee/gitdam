@@ -2,10 +2,19 @@
 
 import Link from "next/link";
 import type { Story } from "@/entities/story";
-import { FlipBook } from "@/shared/ui/flip-book";
+import { useMemo } from "react";
+import { FlipBook, type FlipBookPage } from "@/shared/ui/flip-book";
 import styles from "./StoryReader.module.css";
 
 export function StoryReader({ story, preview = false }: { story: Story; preview?: boolean }) {
+  const pages = useMemo<readonly FlipBookPage[]>(() => {
+    const chapters = story.chapters.filter((chapter) => chapter.body.trim());
+    if (!preview && chapters.length) {
+      return chapters.map(({ title, body }) => ({ title, body }));
+    }
+    return story.pages ?? [];
+  }, [preview, story.chapters, story.pages]);
+
   return (
     <div className={styles.reader}>
       <header className={styles.header}>
@@ -19,7 +28,11 @@ export function StoryReader({ story, preview = false }: { story: Story; preview?
           <p className={styles.eyebrow}>{preview ? "이미지 목업 · 책장 넘김 미리보기" : "당신의 기록으로 엮은 한 권의 동화"}</p>
           <h1 className={styles.bookTitle}>{story.title || "어느 저장소의 이야기"}</h1>
         </div>
-        {story.pages?.length ? <FlipBook key={story.id} pages={story.pages} /> : <div className={styles.empty}><p>아직 동화 이미지가 준비되지 않았어요.</p><Link href="/stories/preview" className={styles.textLink}>목업 동화책 미리보기 →</Link></div>}
+        {pages.length > 0 ? (
+          <FlipBook key={story.id} pages={pages} />
+        ) : (
+          <p className={styles.empty}>아직 읽을 수 있는 동화 본문이 없어요.</p>
+        )}
       </main>
     </div>
   );
