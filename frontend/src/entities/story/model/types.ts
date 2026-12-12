@@ -1,4 +1,7 @@
-// backend/app/schemas/story.py와 같은 형식을 유지한다.
+// UI model. BE camelCase / uppercase statuses are mapped in adapter.ts.
+
+export type StoryStage = "PENDING" | "COLLECTING" | "SPLITTING" | "WRITING" | "DRAWING" | "DONE" | "FAILED";
+export interface StoryCreated { id: string; status: StoryStatus; stage: StoryStage }
 
 export type StoryStatus = "pending" | "ready" | "failed";
 
@@ -8,7 +11,7 @@ export interface Chapter {
   commit_shas: string[];
 }
 
-// FE image contract proposal; BE asset response mapping is not finalized.
+// Ordered chapter image URLs adapted for the image book viewer.
 export interface StoryPageImage {
   src: string;
   alt: string;
@@ -19,6 +22,7 @@ export interface Story {
   id: string;
   repo: string; // "owner/name"
   status: StoryStatus;
+  stage?: StoryStage;
   title: string | null;
   chapters: Chapter[];
   pages?: StoryPageImage[];

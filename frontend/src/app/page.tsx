@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthNavigation } from "@/feature/auth";
 import { RepositoryUrlInput } from "@/feature/enter-repository-url";
 import { FolktaleLandscape } from "./_ui/FolktaleLandscape";
 import styles from "./page.module.css";
@@ -11,10 +12,7 @@ export default function Home() {
       </div>
       <header className={styles.header}>
         <Link className={styles.logo} href="/" aria-label="gitdam 홈">gitdam</Link>
-        <nav className={styles.authNav} aria-label="회원 메뉴">
-          <Link href="/login">로그인</Link>
-          <Link href="/signup" className={styles.signupLink}>회원가입</Link>
-        </nav>
+        <AuthNavigation />
       </header>
 
       <main className={styles.main}>

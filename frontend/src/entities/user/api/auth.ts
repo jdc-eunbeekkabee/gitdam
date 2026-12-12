@@ -1,4 +1,4 @@
-import { request } from "@/shared/api";
+import { request, ApiError } from "@/shared/api";
 import type { SignInInput, SignUpInput, User } from "../model/types";
 
 function validateUser(user: User): User {
@@ -24,4 +24,17 @@ export async function signUp(input: SignUpInput, signal?: AbortSignal): Promise<
     body: JSON.stringify({ email: input.email.trim(), password: input.password, nickname: input.nickname.trim() }),
     signal,
   }));
+}
+
+export async function getCurrentUser(signal?: AbortSignal): Promise<User | null> {
+  try {
+    return validateUser(await request<User>("/me", { signal, cache: "no-store" }));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+export function signOut(signal?: AbortSignal): Promise<void> {
+  return request<void>("/signout", { signal, cache: "no-store" });
 }

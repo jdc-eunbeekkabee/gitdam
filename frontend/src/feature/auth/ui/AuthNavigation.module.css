@@ -1,0 +1,8 @@
+.nav { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-5); font-size: var(--text-xs); }
+.nav a, .nav button { color: var(--text-brand); text-decoration: none; }
+.pill { padding: var(--space-3) var(--space-4); border: var(--border-thin) solid var(--border-input); border-radius: var(--radius-input); background: var(--surface-book); font: inherit; cursor: pointer; }
+.pill:disabled { opacity: 0.6; cursor: wait; }
+.nav :is(a, button):focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--focus-offset); }
+.nickname { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.muted { color: var(--text-muted); }
+.error { width: 100%; margin: 0; max-width: 350px; color: var(--text-error); line-height: var(--leading-relaxed); }
