@@ -57,12 +57,15 @@ async def signin(body: SignIn, response: Response, db: Db) -> User:
     return User.model_validate(user)
 
 
+<<<<<<< HEAD
 @router.get("/me")
 async def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     """로그인한 사용자의 정보를 돌려준다. 로그인하지 않았으면 401이다."""
     return user
 
 
+=======
+>>>>>>> e490114 (feat: 회원가입, 로그인, 로그아웃 API 추가 (#4))
 @router.get("/signout", status_code=status.HTTP_204_NO_CONTENT)
 async def signout(
     response: Response,
