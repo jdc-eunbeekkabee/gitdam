@@ -1,0 +1,138 @@
+.home {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  color-scheme: light;
+  font-family: var(--type-sans);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: var(--size-header);
+  padding: var(--space-5) var(--space-9);
+}
+
+.logo {
+  color: var(--text-brand);
+  font-size: var(--text-brand-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-brand);
+  text-decoration: none;
+}
+
+.logo:focus-visible {
+  outline: var(--focus-width) solid var(--focus-outline);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--radius-small);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12) var(--space-6) var(--space-30);
+}
+
+.composer {
+  width: 100%;
+  max-width: var(--width-content);
+}
+
+.title {
+  margin: 0 0 var(--space-9);
+  text-align: center;
+  font-size: var(--text-heading);
+  font-family: var(--type-serif);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
+  word-break: keep-all;
+}
+
+.footer {
+  padding: var(--space-6);
+  color: var(--text-footer);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .header { min-height: var(--size-header-small); padding: var(--space-5); }
+  .main { padding: var(--space-10) var(--space-5) var(--space-25); }
+  .title { margin-bottom: var(--space-7); }
+}
+
+.header, .main, .footer { position: relative; z-index: var(--layer-content); }
+.logo::after { content: "담"; display: inline-block; margin-left: 10px; padding: 3px 5px; border: 1px solid var(--accent-seal); color: var(--accent-seal); font-family: serif; font-size: 15px; vertical-align: middle; transform: rotate(-5deg); }
+.onceUpon { margin: 0 0 var(--space-5); color: var(--text-story); text-align: center; font-family: var(--type-serif); font-size: var(--text-sm); letter-spacing: var(--tracking-story); }
+
+.scenery {
+  position: absolute;
+  z-index: var(--layer-scenery);
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.landscape {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: block;
+  width: max(100%, 1000px);
+  height: auto;
+  max-height: 52%;
+  transform: translateX(-50%);
+  opacity: var(--opacity-scenery);
+  image-rendering: pixelated;
+  mask-image: linear-gradient(to bottom, transparent, #000 22%);
+}
+
+.moon { animation: moon-float var(--duration-moon) var(--ease-ambient) infinite alternate; }
+.clouds { animation: cloud-drift var(--duration-clouds) var(--ease-ambient) infinite alternate; }
+.birds { animation: birds-flight var(--duration-birds) var(--ease-ambient) infinite alternate; }
+.windowLight { animation: window-glow var(--duration-window) var(--ease-ambient) infinite alternate; }
+
+@keyframes moon-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-12px); }
+  to { transform: translateX(16px); }
+}
+@keyframes birds-flight {
+  from { transform: translate(-8px, 2px); }
+  to { transform: translate(12px, -4px); }
+}
+@keyframes window-glow {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .header { flex-wrap: wrap; }
+  .title { font-size: var(--text-heading-small); }
+  .onceUpon { font-size: var(--text-xs); letter-spacing: var(--tracking-story-small); }
+  .landscape { width: 900px; max-height: 38%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moon, .clouds, .birds, .windowLight { animation: none; }
+}
+
+.authNav { display: flex; align-items: center; gap: var(--space-5); font-size: var(--text-xs); }
+.authNav a { color: var(--text-brand); text-decoration: none; }
+.authNav .signupLink { padding: var(--space-3) var(--space-4); border: var(--border-thin) solid var(--border-input); border-radius: var(--radius-input); background: var(--surface-book); }
+.authNav a:focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--focus-offset); }

@@ -1,0 +1,28 @@
+.reader { flex: 1; min-height: 100svh; background: var(--surface-page); color: var(--text-primary); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); max-width: 1280px; margin: auto; padding: var(--space-6) var(--space-10); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--text-brand); font-size: var(--text-brand-size); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-brand); text-decoration: none; }
+.seal { display: inline-block; padding: var(--space-1) var(--space-2); border: var(--border-thin) solid var(--accent-seal); color: var(--accent-seal); font-family: var(--type-serif); font-size: var(--text-base); transform: rotate(-5deg); }
+.textLink { color: var(--text-muted); font-size: var(--text-sm); text-underline-offset: var(--space-1); }
+
+.readingRoom { padding: var(--space-4) var(--space-6) var(--space-10); max-width: 1200px; margin: auto; }
+.intro { text-align: center; margin-bottom: var(--space-7); }
+.eyebrow { margin: 0 0 var(--space-3); color: var(--text-story); font-size: 10px; letter-spacing: var(--tracking-story); }
+.bookTitle { margin: 0; font-family: var(--type-serif); font-size: var(--text-heading-small); font-weight: var(--weight-medium); line-height: var(--leading-heading); word-break: keep-all; }
+.empty { text-align: center; padding: var(--space-12); }
+.button { border: 1px solid var(--border-input); border-radius: var(--radius-small); background: var(--surface-book); color: var(--text-primary); padding: var(--space-3) var(--space-5); font: inherit; cursor: pointer; }
+.reader a:focus-visible, .statusPage :is(a, button):focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--focus-offset); }
+.statusPage { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 80svh; gap: var(--space-9); padding: var(--space-10) var(--space-6); text-align: center; }
+.statusCard { max-width: 540px; }
+.statusCard h1 { font-family: var(--type-serif); font-size: var(--text-heading-small); line-height: var(--leading-heading); word-break: keep-all; }
+.statusCard p { color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-relaxed); word-break: keep-all; }
+.loadingDots { display: block; margin-top: var(--space-7); color: var(--accent-primary); letter-spacing: var(--space-2); animation: breathe 2s ease-in-out infinite alternate; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-6); }
+@keyframes breathe { from { opacity: 0.4; } to { opacity: 1; } }
+
+@media (max-width: 600px) {
+  .header { padding: var(--space-5); }
+  .readingRoom { padding: var(--space-3) var(--space-4) var(--space-9); }
+  .bookTitle { font-size: 22px; }
+  .intro { margin-bottom: var(--space-5); }
+}
+@media (prefers-reduced-motion: reduce) { .loadingDots { animation: none; } }
