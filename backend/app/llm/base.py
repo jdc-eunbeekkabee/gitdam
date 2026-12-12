@@ -1,6 +1,10 @@
 from typing import Protocol
 
 
+class ResponseTruncatedError(RuntimeError):
+    """모델 응답이 출력 토큰 한도에서 잘렸다. 더 짧게 다시 요청할 수 있다."""
+
+
 class LLMClient(Protocol):
     """모델 제공자와 관계없이 생성 서비스가 사용하는 인터페이스."""
 

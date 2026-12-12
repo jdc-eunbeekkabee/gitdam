@@ -3,7 +3,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from app.llm.base import LLMClient
+from app.llm.base import LLMClient, ResponseTruncatedError
 from app.rag.retriever import retrieve_style_references
 from app.schemas.history import CommitCluster, RepoHistory
 from app.schemas.story import ChapterDoc, Character
@@ -70,9 +70,14 @@ async def _json(llm, system, prompt, validate):
                 else {}
             ),
         }
-        text = await llm.generate(
-            system=system, prompt=json.dumps(request, ensure_ascii=False)
-        )
+        try:
+            text = await llm.generate(
+                system=system, prompt=json.dumps(request, ensure_ascii=False)
+            )
+        except ResponseTruncatedError:
+            previous_response = None
+            error = "응답이 너무 길어 잘렸습니다. output_schema의 항목 수를 지켜 훨씬 짧게 쓰세요"
+            continue
         try:
             return validate(_object(text))
         except (ValueError, KeyError, TypeError, IndexError) as exc:

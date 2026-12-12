@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from app.llm.base import ResponseTruncatedError
 from app.llm.openrouter import OpenRouterClient
 from app.schemas.history import Commit, CommitCluster, RepoHistory
 from app.services.clustering import cluster_commits
@@ -141,6 +142,24 @@ def test_model_cites_short_ids_and_facts_keep_original_ids():
     assert facts[0]["source_ids"] == ["commit:0", f"commit:{sha}"]
 
 
+def test_truncated_response_is_requested_again_shorter():
+    class Long:
+        prompts = ()
+
+        async def generate(self, *, system, prompt):
+            self.prompts += (json.loads(prompt),)
+            if len(self.prompts) == 1:
+                raise ResponseTruncatedError("잘림")
+            return json.dumps(
+                {"facts": [{"statement": "길을 추가", "source_ids": ["s1"]}]}
+            )
+
+    llm = Long()
+    facts = asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
+    assert facts[0]["statement"] == "길을 추가"
+    assert "잘렸습니다" in llm.prompts[1]["validation_error"]
+
+
 def test_fake_evidence_rejected_after_one_repair():
     class Bad:
         calls = 0
@@ -215,7 +234,8 @@ def test_openrouter_completion_validation(finish, text):
         assert asyncio.run(client.generate(system="system", prompt="prompt")) == text
         assert client.usage[0]["cost"] == 0.01
     else:
-        with pytest.raises(RuntimeError):
+        reason = "한도에서 잘렸" if finish == "length" else "비어 있거나"
+        with pytest.raises(RuntimeError, match=reason):
             asyncio.run(client.generate(system="system", prompt="prompt"))
 
 

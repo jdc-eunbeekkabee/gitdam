@@ -2,6 +2,8 @@
 
 import httpx
 
+from app.llm.base import ResponseTruncatedError
+
 
 class OpenRouterClient:
     def __init__(self, *, api_key: str, model: str, transport=None):
@@ -43,6 +45,10 @@ class OpenRouterClient:
             data = response.json()
             choice = data["choices"][0]
             text = choice["message"]["content"]
+            if choice.get("finish_reason") == "length":
+                raise ResponseTruncatedError(
+                    "OpenRouter 응답이 출력 토큰 한도에서 잘렸습니다"
+                )
             if (
                 choice.get("finish_reason") != "stop"
                 or not isinstance(text, str)
