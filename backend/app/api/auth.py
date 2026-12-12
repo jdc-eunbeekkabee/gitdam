@@ -58,14 +58,20 @@ async def signin(body: SignIn, response: Response, db: Db) -> User:
 
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> 8f435a4 (feat: 로그인한 사용자 정보 조회 API 추가 (#8))
 @router.get("/me")
 async def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     """로그인한 사용자의 정보를 돌려준다. 로그인하지 않았으면 401이다."""
     return user
 
 
+<<<<<<< HEAD
 =======
 >>>>>>> e490114 (feat: 회원가입, 로그인, 로그아웃 API 추가 (#4))
+=======
+>>>>>>> 8f435a4 (feat: 로그인한 사용자 정보 조회 API 추가 (#8))
 @router.get("/signout", status_code=status.HTTP_204_NO_CONTENT)
 async def signout(
     response: Response,
