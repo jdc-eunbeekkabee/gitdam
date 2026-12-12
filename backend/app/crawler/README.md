@@ -10,12 +10,17 @@
 요청별 임시 폴더에서 전달 파일을 검증하고 기존 `RepoHistory`로 변환한 뒤 임시 파일을 정리한다.
 원본 사건·RAG 전달 파일을 계속 보관하려면 CLI의 `--output`을 사용한다. 상세 diff는 수집하지
 <<<<<<< HEAD
+<<<<<<< HEAD
 않으므로 `Commit.files`는 빈 목록이다. 후속 LLM 작업에서 챕터 묶기·OpenRouter 클라이언트·
 본문 생성까지 연결했다. 그림 생성은 아직 미구현이며 글 생성 실행은 `backend/app/llm/README.md`를 참고한다.
 =======
 않으므로 `Commit.files`는 빈 목록이다. 이 연결은 수집 단계 구현이며 챕터 묶기, LLM 클라이언트,
 본문·그림 생성의 미구현 함수를 완성하지 않는다.
 >>>>>>> 758e641 (feat: Git URL 입력을 REST 수집기에 연결)
+=======
+않으므로 `Commit.files`는 빈 목록이다. 후속 LLM 작업에서 챕터 묶기·OpenRouter 클라이언트·
+본문 생성까지 연결했다. 그림 생성은 아직 미구현이며 글 생성 실행은 `backend/app/llm/README.md`를 참고한다.
+>>>>>>> ac07ec7 (feat: 챕터 구성과 Qwen 소설 생성 연결)
 
 외부 호출 없는 연결 검증: `python -m pytest --noconftest tests/test_github_collection.py tests/test_crawler_collect.py -q`
 

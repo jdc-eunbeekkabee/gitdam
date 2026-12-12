@@ -234,6 +234,7 @@ async def write_chapter(
     if len(json.dumps(prompt, ensure_ascii=False)) > 100000:
         raise ValueError("장의 사실 요약이 입력 예산을 초과했습니다")
 
+<<<<<<< HEAD
     async def prose(request):
         request = {k: v for k, v in request.items() if k != "output_schema"}
         request["output_format"] = "제목·해설·JSON 없이 소설 본문만 출력하세요"
@@ -263,6 +264,18 @@ async def write_chapter(
     draft = await prose(prompt)
     if re.search(r"[A-Za-z]", draft.content + draft.title):
         draft = await prose(
+=======
+    def validate(value):
+        draft = ChapterDraft.model_validate(value)
+        draft.content = draft.content.replace("\\n", "\n").strip()
+        return draft
+
+    draft = await _json(llm, STORY_RULES, prompt, validate)
+    if re.search(r"[A-Za-z]", draft.content + draft.title):
+        draft = await _json(
+            llm,
+            STORY_RULES,
+>>>>>>> ac07ec7 (feat: 챕터 구성과 Qwen 소설 생성 연결)
             {
                 "task": "이 소설의 영어 식별자와 기술명을 한국어 캐릭터·동화 사물로 바꾸세요. 기술 설명은 반복하지 말고 사건의 의미와 순서를 유지하세요. 새 사건·인물·성공은 추가하지 마세요.",
                 "validation_error": "소설에 영어 식별자가 있습니다",
@@ -270,6 +283,10 @@ async def write_chapter(
                 "story_objects": list(plan.term_mapping.values()) if plan else [],
                 "output_schema": {"title": "장 제목", "content": "수정한 본문"},
             },
+<<<<<<< HEAD
+=======
+            validate,
+>>>>>>> ac07ec7 (feat: 챕터 구성과 Qwen 소설 생성 연결)
         )
     return draft
 
