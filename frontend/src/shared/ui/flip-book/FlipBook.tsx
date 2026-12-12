@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PageFlip } from "page-flip";
 import styles from "./FlipBook.module.css";
+import { createTextPage, layoutTextPages, textBookSize } from "./text-layout";
 
 export type FlipBookPage = (
   | { src: string; alt: string }
@@ -24,12 +25,24 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const [pageCount, setPageCount] = useState(pages.length);
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const hasText = pages.some((page) => "body" in page);
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount || pages.length === 0) return;
+    if (!hasText || !mount) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setAvailableWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(mount);
+    return () => observer.disconnect();
+  }, [hasText]);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount || pages.length === 0 || (hasText && availableWidth === 0)) return;
     let disposed = false;
     let expired = false;
     let instance: PageFlip | undefined;
@@ -41,19 +54,17 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
 
     async function initialize(mount: HTMLDivElement) {
       try {
+        const size = hasText ? textBookSize(availableWidth) : undefined;
+        if (size) {
+          await document.fonts.load('16px "Pretendard Book"').catch(() => []);
+        }
+        if (disposed || expired) return;
+        const leavesData = size ? layoutTextPages(pages, size) : pages;
         const [{ PageFlip }, content] = await Promise.all([
           import("page-flip"),
-          Promise.all(pages.map((page) => {
+          Promise.all(leavesData.map((page) => {
             if ("body" in page) {
-              const article = document.createElement("article");
-              article.className = styles.textPage;
-              article.tabIndex = 0;
-              const heading = document.createElement("h2");
-              heading.textContent = page.title;
-              const body = document.createElement("p");
-              body.textContent = page.body;
-              article.append(heading, body);
-              return article;
+              return createTextPage(page.title, page.body).article;
             }
 
             return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -71,21 +82,26 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
         // Only this imperative child belongs to PageFlip. React owns the outer mount.
         const book = document.createElement("div");
         book.className = styles.book;
+        if (size) {
+          book.classList.add(styles.textBook);
+          book.style.width = `${availableWidth < 600 ? size.width : size.width * 2}px`;
+          book.style.height = `${size.height}px`;
+        }
         mount.appendChild(book);
         const leaves = content.map((element, index) => {
           const leaf = document.createElement("div");
           leaf.className = styles.leaf;
-          leaf.dataset.density = pages[index].density ?? "soft";
+          leaf.dataset.density = leavesData[index].density ?? "soft";
           leaf.appendChild(element);
           book.appendChild(leaf);
           return leaf;
         });
         instance = new PageFlip(book, {
-          width: 420, height: 560, size: "stretch",
+          width: size?.width ?? 420, height: size?.height ?? 560, size: size ? "fixed" : "stretch",
           minWidth: 240, maxWidth: 460, minHeight: 320, maxHeight: 614,
-          startPage: Math.min(currentRef.current, pages.length - 1),
-          showCover: pages[0].density === "hard", usePortrait: true,
-          autoSize: true, drawShadow: !reducedMotion, maxShadowOpacity: 0.38,
+          startPage: Math.min(currentRef.current, leavesData.length - 1),
+          showCover: leavesData[0].density === "hard", usePortrait: true,
+          autoSize: !size, drawShadow: !reducedMotion, maxShadowOpacity: 0.38,
           flippingTime: 1100, useMouseEvents: !reducedMotion && !hasText,
           showPageCorners: !reducedMotion && !hasText, mobileScrollSupport: true,
           swipeDistance: 25, disableFlipByClick: false,
@@ -101,13 +117,17 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
         instance.on("init", () => {
           if (disposed || !instance) return;
           setOrientation(instance.getOrientation());
-          setPage(instance.getCurrentPageIndex());
+          currentRef.current = instance.getCurrentPageIndex();
+          setPage(currentRef.current);
+          setPageCount(leavesData.length);
           setStatus("ready");
           setBusy(false);
         });
         instance.loadFromHTML(leaves);
-        resizeObserver = new ResizeObserver(() => instance?.getRender().update());
-        resizeObserver.observe(mount);
+        if (!size) {
+          resizeObserver = new ResizeObserver(() => instance?.getRender().update());
+          resizeObserver.observe(mount);
+        }
       } catch {
         if (!disposed) setStatus("error");
       } finally {
@@ -124,12 +144,12 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
       engine.current = null;
       mount.replaceChildren();
     };
-  }, [pages, reducedMotion, hasText, attempt]);
+  }, [pages, reducedMotion, hasText, availableWidth, attempt]);
 
   const hasCover = pages[0]?.density === "hard";
-  const endPage = orientation === "landscape" && !(hasCover && page === 0) && page < pages.length - 1 ? Math.min(page + 1, pages.length - 1) : page;
+  const endPage = orientation === "landscape" && !(hasCover && page === 0) && page < pageCount - 1 ? page + 1 : page;
   const atStart = page === 0;
-  const atEnd = endPage >= pages.length - 1;
+  const atEnd = endPage >= pageCount - 1;
   function turn(direction: "next" | "previous") {
     const book = engine.current;
     if (!book || busy || status !== "ready" || (direction === "next" ? atEnd : atStart)) return;
@@ -149,7 +169,7 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
         turn(event.key === "ArrowRight" ? "next" : "previous");
       }
     }}>
-      <div className={styles.stage}>
+      <div className={hasText ? `${styles.stage} ${styles.textStage}` : styles.stage}>
         <div className={styles.mount} data-cover={hasCover && orientation === "landscape" ? (atStart ? "front" : atEnd ? "back" : undefined) : undefined} ref={mountRef} aria-hidden={hasText ? undefined : true} />
         {status === "loading" && <p className={styles.message} role="status">책장을 준비하고 있어요…</p>}
         {status === "error" && <div className={styles.message} role="alert"><p>책장을 불러오지 못했어요.</p><button onClick={() => { setStatus("loading"); setAttempt((value) => value + 1); }}>다시 불러오기</button></div>}
@@ -158,12 +178,12 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
         <button className={styles.arrow} disabled={atStart || busy || status !== "ready"} onClick={() => turn("previous")} aria-label="이전 페이지">←</button>
         <div className={styles.pageInfo} role="status" aria-live="polite">
           <span>{hasCover && atStart ? "표지" : atEnd ? "마지막 장" : endPage === page ? `${page + (hasCover ? 0 : 1)}` : `${page + (hasCover ? 0 : 1)} — ${endPage + (hasCover ? 0 : 1)}`}</span>
-          <span className={styles.count}>{page + 1}{endPage !== page ? `–${endPage + 1}` : ""} / {pages.length}</span>
+          <span className={styles.count}>{page + 1}{endPage !== page ? `–${endPage + 1}` : ""} / {pageCount}</span>
         </div>
         <button className={styles.arrow} disabled={atEnd || busy || status !== "ready"} onClick={() => turn("next")} aria-label="다음 페이지">→</button>
       </nav>
       <p className={styles.hint}>{hasText || reducedMotion ? "좌우 버튼 또는 방향키로 책장을 넘겨보세요." : "모서리를 잡아 천천히 넘겨보세요. 클릭 · 드래그 · 방향키로도 읽을 수 있어요."}</p>
-      <div className={styles.dots} aria-hidden="true">{pages.map((_, index) => <span key={index} data-active={index >= page && index <= endPage} />)}</div>
+      {!hasText && <div className={styles.dots} aria-hidden="true">{pages.map((_, index) => <span key={index} data-active={index >= page && index <= endPage} />)}</div>}
       {!hasText && <p className={styles.srOnly}>{pages.slice(page, endPage + 1).map((asset) => "alt" in asset ? asset.alt : "").join(" ")}</p>}
       {atEnd && <button className={styles.restart} onClick={() => { engine.current?.turnToPage(0); }}>처음부터 다시 읽기 ↺</button>}
     </section>

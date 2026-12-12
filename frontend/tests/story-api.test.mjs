@@ -17,6 +17,7 @@ const requestUrl = await moduleUrl("src/shared/api/request.ts");
 const { ApiError } = await import(requestUrl);
 const adapterUrl = await moduleUrl("src/entities/story/model/adapter.ts");
 const { mapStory, mapStoryCreated } = await import(adapterUrl);
+const { paginateText } = await import(await moduleUrl("src/shared/ui/flip-book/paginate-text.ts"));
 const { createStory, getStory, listStories } = await import(await moduleUrl("src/entities/story/api/story.ts", { "@/shared/api": requestUrl, "../model/adapter": adapterUrl }));
 const dto = (status) => ({ storyId: "story-1", repo: { owner: "owner", name: "repo", headSha: "abc" }, status, title: null, chapters: [], characters: [], moral: null });
 const story = (status) => ({ id: "story-1", repo: "owner/repo", status, title: null, chapters: [] });
@@ -196,4 +197,16 @@ test("GET/SSE adapter preserves text chapters without image fields", () => {
     ["두 번째", "마지막 장"],
   ]);
   assert.deepEqual(mapped.pages, []);
+});
+
+test("book pagination keeps long Korean text in order without repeating or dropping it", () => {
+  const body = "옛날 옛적에 달이 떴어요.\n\n".repeat(30) + "👩‍👧".repeat(80);
+  const graphemes = new Intl.Segmenter("ko");
+  const length = (text) => Array.from(graphemes.segment(text)).length;
+  const pages = paginateText(body, (text, first) => length(text) <= (first ? 24 : 40));
+
+  assert.ok(pages.length > 2);
+  assert.equal(pages.join(""), body);
+  assert.ok(pages.every((text, index) => length(text) <= (index === 0 ? 24 : 40)));
+  assert.ok(pages.every((text) => !text.startsWith("\u200d") && !text.endsWith("\u200d")));
 });
