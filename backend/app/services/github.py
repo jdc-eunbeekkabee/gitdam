@@ -5,13 +5,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import httpx
-from pydantic import HttpUrl
+from pydantic import Field, HttpUrl
 
 from app.core.config import settings
 from app.crawler.collect import collect_repository
 from app.schemas.history import Commit, Issue, PullRequest, RepoHistory
 
 API_URL = "https://api.github.com"
+
+
+class CollectedHistory(RepoHistory):
+    """공개 API 스키마를 바꾸지 않고 수집 근거를 생성 단계까지 전달한다."""
+
+    events: list[dict] = Field(default_factory=list)
+    documents: list[dict] = Field(default_factory=list)
+    repository: dict = Field(default_factory=dict)
 
 
 class GitHubError(Exception):
@@ -33,10 +41,20 @@ class Repo:
 
 def parse_repo_url(url: HttpUrl) -> tuple[str, str]:
     """https://github.com/owner/name 형식의 URL에서 (owner, name)을 꺼낸다."""
-    match = re.fullmatch(r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?/?", url.path or "", re.ASCII)
-    if (url.scheme != "https" or url.host not in ("github.com", "www.github.com")
-            or url.username or url.password or url.query or url.fragment
-            or url.port not in (None, 443) or not match or match[2] in (".", "..")):
+    match = re.fullmatch(
+        r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?/?", url.path or "", re.ASCII
+    )
+    if (
+        url.scheme != "https"
+        or url.host not in ("github.com", "www.github.com")
+        or url.username
+        or url.password
+        or url.query
+        or url.fragment
+        or url.port not in (None, 443)
+        or not match
+        or match[2] in (".", "..")
+    ):
         raise GitHubError(422, "GitHub 레포 주소가 아닙니다")
     return match[1], match[2]
 
@@ -77,7 +95,9 @@ async def get_repo(owner: str, name: str, token: str | None) -> Repo:
 
 
 def _not_found() -> GitHubError:
-    return GitHubError(404, "레포를 찾을 수 없습니다. 비공개 레포라면 GitHub 토큰이 필요합니다")
+    return GitHubError(
+        404, "레포를 찾을 수 없습니다. 비공개 레포라면 GitHub 토큰이 필요합니다"
+    )
 
 
 def _check(response: httpx.Response, user_token: str | None) -> None:
@@ -90,8 +110,12 @@ def _check(response: httpx.Response, user_token: str | None) -> None:
         raise GitHubError(400, "GitHub 토큰이 올바르지 않습니다")
     if code == 409:
         raise GitHubError(422, "커밋이 없는 레포입니다")
-    if code == 429 or (code == 403 and response.headers.get("x-ratelimit-remaining") == "0"):
-        raise GitHubError(503, "GitHub 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요")
+    if code == 429 or (
+        code == 403 and response.headers.get("x-ratelimit-remaining") == "0"
+    ):
+        raise GitHubError(
+            503, "GitHub 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요"
+        )
     if code == 403:
         raise GitHubError(403, "GitHub에서 접근을 거부했습니다")
     raise GitHubError(502, f"GitHub 요청에 실패했습니다 ({code})")
@@ -109,9 +133,11 @@ def _collect_history(repo: Repo, token: str | None) -> RepoHistory:
     # 요청별 임시 폴더를 사용해 동시 수집 간 결과와 비공개 자료가 섞이지 않게 한다.
     with TemporaryDirectory(prefix="gitdam-collection-") as folder:
         report = collect_repository(
-            f"https://github.com/{repo.owner}/{repo.name}", Path(folder),
+            f"https://github.com/{repo.owner}/{repo.name}",
+            Path(folder),
             token=token or settings.github_token or "",
-            snapshot_sha=repo.head_sha, allow_private=bool(token),
+            snapshot_sha=repo.head_sha,
+            allow_private=bool(token),
         )
         return _to_history(report)
 
@@ -121,13 +147,23 @@ def _to_history(report: dict) -> RepoHistory:
     commits = []
     for row in sorted(report["commits"], key=lambda c: c["sequence_index"]):
         doc = documents[f"commit:{row['sha']}"]
-        commits.append(Commit(
-            sha=row["sha"], message=doc["content"], author=doc["author"],
-            committed_at=doc["date"], files=[],  # 상세 diff는 미수집
-        ))
-    return RepoHistory(
+        commits.append(
+            Commit(
+                sha=row["sha"],
+                message=doc["content"],
+                author=doc["author"],
+                committed_at=doc["date"],
+                files=[],  # 상세 diff는 미수집
+            )
+        )
+    return CollectedHistory(
         repo=f"{report['repository']['owner']}/{report['repository']['name']}",
         commits=commits,
-        pull_requests=[PullRequest.model_validate(row) for row in report["pull_requests"]],
+        pull_requests=[
+            PullRequest.model_validate(row) for row in report["pull_requests"]
+        ],
         issues=[Issue.model_validate(row) for row in report["issues"]],
+        events=report.get("events", []),
+        documents=report["documents"],
+        repository=report["repository"],
     )
