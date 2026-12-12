@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 
 from pydantic import BaseModel, Field
 
@@ -41,6 +42,9 @@ class StoryPlan(StoryFrame):
     term_mapping: dict[str, str]
     outline: list[ChapterOutline]
 
+
+# 앞 장과 겹치는 세 어절 표현이 이보다 많으면 다시 쓴다.
+MAX_REUSED_RATIO = 0.05
 
 # 주제를 고르는 기준. 기준마다 후보를 하나씩 만들어 이야기가 한 가지로 쏠리지 않게 한다.
 THEME_BASES = {
@@ -308,6 +312,8 @@ def _position_rules(order: int, total: int) -> list[str]:
         "story_so_far에 있는 장면·대사·문장을 되풀이하지 마세요",
         "책 전체의 말투가 같도록 대사를 뺀 문장은 '~했어요', '~했답니다'로 끝내세요",
         "current_scene의 일이 이루어지는 과정을 행동으로 보여 주고, 장이 끝나면 change가 무엇인지 읽는 이가 알 수 있게 쓰세요. facts는 사실 확인용이니 모두 나열하지 마세요",
+        "이 장면에 꼭 필요한 인물 한두 명만 앞에 세우세요. 모든 인물이 돌아가며 한 번씩 행동하게 하지 마세요",
+        "used_expressions는 앞 장에서 이미 여러 번 쓴 말입니다. 다른 동작과 다른 말로 쓰세요",
     ]
     if order == 1:
         rules.append("배경과 주요 인물을 소개하고 중심 과제가 시작되게 하세요")
@@ -324,15 +330,22 @@ def _position_rules(order: int, total: int) -> list[str]:
     return rules
 
 
-def _repeated_sentences(text: str, previous: str) -> list[str]:
-    """앞 장에 이미 나온 문장을 찾는다. 짧은 감탄이나 맞장구는 세지 않는다."""
+def _phrases(text: str) -> list[str]:
+    words = re.sub(r"[^가-힣\s]", " ", text).split()
+    return [" ".join(words[i : i + 3]) for i in range(len(words) - 2)]
 
-    def sentences(value: str) -> list[str]:
-        parts = re.split(r"(?<=[.!?])[”’\"']?\s+|\n+", value)
-        return [s.strip() for s in parts if len(s.strip()) >= 15]
 
-    seen = set(sentences(previous))
-    return [s for s in sentences(text) if s in seen]
+def _used_expressions(previous: str) -> list[str]:
+    """앞 장들에서 두 번 이상 쓴 세 어절 표현을 많이 쓴 순서로 돌려준다."""
+    counts = Counter(_phrases(previous))
+    return [phrase for phrase, count in counts.most_common(30) if count > 1]
+
+
+def _reused(text: str, previous: str) -> tuple[float, list[str]]:
+    """앞 장에 이미 나온 세 어절 표현의 비율과 목록을 구한다."""
+    phrases, seen = _phrases(text), set(_phrases(previous))
+    reused = [p for p in phrases if p in seen]
+    return len(reused) / max(1, len(phrases)), list(dict.fromkeys(reused))
 
 
 async def write_chapter(
@@ -353,7 +366,6 @@ async def write_chapter(
             "setting": plan.setting,
             "premise": plan.premise,
             "characters": [c.role for c in plan.characters],
-            "story_objects": list(plan.term_mapping.values()),
         }
         if plan
         else None,
@@ -373,7 +385,8 @@ async def write_chapter(
             for e in getattr(cluster, "events", [])
         ],
         # 길게 넘기면 모델이 앞 장을 베끼므로 이어 쓸 만큼만 준다.
-        "previous_ending": previous[-300:],
+        "previous_ending": previous[-120:],
+        "used_expressions": _used_expressions(previous),
         "style_references_not_development_evidence": references,
         "output_schema": {"title": "장 제목", "content": "소설 본문"},
         "final_rules": [
@@ -414,16 +427,21 @@ async def write_chapter(
         raise ValueError("소설 본문 응답 검증 실패")
 
     draft = await prose(prompt)
-    if repeated := _repeated_sentences(draft.content, previous):
+    ratio, reused = _reused(draft.content, previous)
+    for _ in range(2):
+        if ratio <= MAX_REUSED_RATIO:
+            break
         retry = await prose(
             {
                 **prompt,
-                "validation_error": "앞 장의 문장을 그대로 반복했습니다. 이 문장들을 빼고 current_scene의 새 장면을 쓰세요",
-                "repeated_sentences": repeated[:10],
+                "previous_ending": None,
+                "validation_error": "앞 장에서 쓴 표현을 너무 많이 되풀이했습니다. reused_expressions를 쓰지 말고 current_scene의 새 장면을 다른 말로 쓰세요",
+                "reused_expressions": reused[:30],
             }
         )
-        if len(_repeated_sentences(retry.content, previous)) < len(repeated):
-            draft = retry
+        retry_ratio, retry_reused = _reused(retry.content, previous)
+        if retry_ratio < ratio:
+            draft, ratio, reused = retry, retry_ratio, retry_reused
     if re.search(r"[A-Za-z]", draft.content + draft.title):
         draft = await prose(
             {

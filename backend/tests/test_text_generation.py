@@ -13,6 +13,7 @@ from app.services.github import CollectedHistory
 from app.services.storyteller import (
     THEME_BASES,
     _position_rules,
+    _used_expressions,
     plan_story,
     summarize_cluster,
     write_chapter,
@@ -243,6 +244,11 @@ def test_plan_chooses_from_one_theme_per_basis():
     assert [c["basis"] for c in candidates] == list(THEME_BASES)
 
 
+def test_used_expressions_lists_only_phrases_written_twice():
+    previous = "마당의 널과 표를 다시 짰어요. 마당의 널과 표를 옮겼어요."
+    assert _used_expressions(previous) == ["마당의 널과 표를"]
+
+
 def test_only_last_chapter_concludes_the_story():
     first, middle, last = (" ".join(_position_rules(n, 3)) for n in (1, 2, 3))
     assert "소개하고" in first and "이어서" not in first
@@ -251,7 +257,7 @@ def test_only_last_chapter_concludes_the_story():
     assert "마무리하세요" not in first + middle
 
 
-def test_chapter_repeating_earlier_text_is_rewritten_once():
+def test_chapter_repeating_earlier_text_is_rewritten():
     old = "다솜은 산지기 돌쇠를 찾아가 길을 물었어요."
 
     class Writer:
@@ -269,7 +275,25 @@ def test_chapter_repeating_earlier_text_is_rewritten_once():
         write_chapter(CommitCluster(commits=commits(1)), writer, facts=[], previous=old)
     )
     assert result.content == "새벽이 왔어요."
-    assert writer.inputs[1]["repeated_sentences"] == [old]
+    assert "돌쇠를 찾아가 길을" in writer.inputs[1]["reused_expressions"]
+
+
+def test_rewrite_stops_after_two_tries_and_keeps_the_text():
+    old = "다솜은 산지기 돌쇠를 찾아가 길을 물었어요."
+
+    class Copier:
+        calls = 0
+
+        async def generate(self, **kwargs):
+            self.calls += 1
+            return old
+
+    writer = Copier()
+    result = asyncio.run(
+        write_chapter(CommitCluster(commits=commits(1)), writer, facts=[], previous=old)
+    )
+    assert result.content == old
+    assert writer.calls == 3
 
 
 def test_technical_identifier_in_prose_is_repaired():
