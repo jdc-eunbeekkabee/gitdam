@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+<defs><pattern id="paper" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#80694b" opacity=".06"/></pattern></defs>
+<rect width="600" height="800" fill="#e5ead9"/><rect width="600" height="800" fill="url(#paper)"/>
+<rect x="22" y="22" width="556" height="756" fill="none" stroke="#b4a584"/>
+<rect x="28" y="28" width="544" height="744" fill="none" stroke="#b4a584" opacity=".5"/>
+<text x="300" y="72" text-anchor="middle" fill="#80694b" font-family="serif" font-size="14" letter-spacing="5">제 1 장</text>
+<text x="300" y="125" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="28" font-weight="bold">달빛 아래 약속</text><svg x="40" y="180" width="520" height="230" viewBox="0 0 320 112" shape-rendering="crispEdges">
+      <g>
+      <path fill="#e7bb76" d="M244 8h20v4h8v8h4v20h-4v8h-8v4h-20v-4h-8v-8h-4V20h4v-8h8z" />
+      <path fill="#f1ce91" d="M244 12h16v4h8v8h4v12h-8v-4h-8V20h-12z" />
+      </g>
+      <g fill="#fff9e9" opacity="0.65">
+        <path d="M24 20h12v-4h16v4h12v4h8v4H16v-4h8z" />
+        <path d="M188 40h12v-4h20v4h12v4h8v4h-60v-4h8z" />
+      </g>
+      <path fill="#a6b4ac" d="M0 76h12V64h12V52h12V40h12V28h12V16h12v12h12v12h12v12h12v12h12v12h12v24H0zM160 88V72h12V60h12V48h12V36h12V24h12v12h12v12h12v12h12v12h12v16h12v16H160z" />
+      <path fill="#7b9384" d="M0 88h16V76h16V64h16V52h16V40h16v12h16v12h16v12h16v12h16v20H0zM176 96V84h16V72h16V60h16V48h16v12h16v12h16v12h16v12h32v16H176z" />
+      <path fill="#5f7969" d="M0 100h24v-8h24v-8h32v-8h24v8h24v8h32v8h40v-8h24v-8h32v8h24v8h40v12H0z" />
+      <path fill="#f4e8ca" d="M140 84h12v8h12v8h16v4h20v8h-44v-8h-12v-8h-4z" />
+
+      <path fill="#67503c" d="M100 70h60v32h-60z" />
+      <path fill="#ead6ac" d="M104 74h52v24h-52z" />
+      <path fill="#b79458" d="M108 50h40v4h8v4h8v8h8v8H88v-8h8v-8h12z" />
+      <path fill="#d2b477" d="M108 50h40v4h8v4h8v4H96v-4h12z" />
+      <path fill="#836644" d="M88 70h84v4H88zM112 62h4v8h-4zM128 58h4v12h-4zM148 62h4v8h-4z" />
+      <path fill="#796047" d="M124 80h12v18h-12zM108 80h8v8h-8zM144 80h8v8h-8z" />
+      <path fill="#f4dda4" d="M110 82h4v4h-4zM146 82h4v4h-4z" />
+
+      <path fill="#695941" d="M52 58h8v42h-8zM60 66h12v4H60zM44 76h8v4h-8z" />
+      <path fill="#475f4b" d="M40 34h28v4h12v8h8v8H64v8H32v-8H20v-8h12v-8h8zM32 66h16v4h8v8H24v-8h8zM72 54h12v4h12v8H64v-8h8z" />
+      <path fill="#637c58" d="M40 34h28v4h12v4H32v-4h8zM24 46h32v4H24zM72 54h12v4H72z" />
+      <path fill="#8d7754" d="M184 88h4v16h-4zM200 88h4v16h-4zM216 88h4v16h-4zM180 92h44v4h-44z" />
+      <path fill="#d5b17b" d="M16 104h4v4h-4zM76 100h4v4h-4zM240 104h4v4h-4zM284 100h4v4h-4z" />
+      <path fill="#8d9c86" d="M120 20h12v4h-12zM132 24h4v4h-4zM136 20h12v4h-12zM168 12h8v4h-8zM176 16h4v4h-4zM180 12h8v4h-8z" />
+</svg><text x="300" y="465" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="21">“작은 기록도 잊히지 않게 할 거야.”</text><text x="300" y="499" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="21"></text><text x="300" y="533" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="21">도깨비는 첫 커밋에 도장을 찍었어요.</text><text x="300" y="567" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="21">마을을 비추던 보름달도 가만히</text><text x="300" y="601" text-anchor="middle" fill="#463c2c" font-family="serif" font-size="21">그 약속을 지켜보았답니다.</text><text x="300" y="748" text-anchor="middle" fill="#80694b" font-family="serif" font-size="14">— 2 —</text></svg>
