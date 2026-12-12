@@ -47,6 +47,12 @@
 - POST  /api/signup 회원가입
 - POST  /api/signin 로그인
 - GET   /api/signout 로그아웃
+- GET   /api/me 로그인한 사용자 정보 조회
+
+``` json
+// GET /api/me (로그인하지 않았으면 401)
+{ "userId": "7c9e...", "email": "kim@example.com", "nickname": "깃담이" }
+```
 
 ### 참고
 - email, password(bcrypt 암호화 후 저장), nickname 회원가입 시 입력받음. userId는 서버가 UUID로 생성
