@@ -23,21 +23,11 @@ class OpenRouterClient:
                         "model": self.model,
                         "max_tokens": 5000,
                         "temperature": 0.4,
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 4e57338 (fix: 소설 본문을 일반 텍스트로 생성)
                         **(
                             {"response_format": {"type": "json_object"}}
                             if "JSON 객체" in system
                             else {}
                         ),
-<<<<<<< HEAD
-=======
-                        "response_format": {"type": "json_object"},
->>>>>>> ac07ec7 (feat: 챕터 구성과 Qwen 소설 생성 연결)
-=======
->>>>>>> 4e57338 (fix: 소설 본문을 일반 텍스트로 생성)
                         "reasoning": {"enabled": False},
                         "messages": [
                             {"role": "system", "content": system},
