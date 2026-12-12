@@ -46,7 +46,7 @@ import { request } from "@/shared/api";
 - `/stories/[id]`: `GET /api/stories/{id}`를 조회합니다. `pending`이면 3초 간격으로 확인하며, `ready` 또는 `failed`에서 멈춥니다. 5분 대기 후에는 수동 재확인으로 전환하며 개별 요청 제한은 15초입니다.
 - `/stories/preview`: BE 없이 확인하는 8장(표지·본문 6장·뒤표지)의 이미지 목업 동화책입니다. 실제 생성 결과와 구분하여 표시합니다.
 - `feature/read-story`의 `StoryBook`은 조회 상태를, `StoryReader`는 이미지 책 화면을 담당합니다. 공용 `shared/ui/flip-book`이 page-flip 엔진의 모서리 드래그·클릭·터치·방향키 조작, 그림자, 반응형 양면/단면 보기를 제공합니다. 모션 감소 설정에서는 버튼·방향키로 즉시 전환합니다.
-- URL 입력 폼의 생성 요청/페이지 이동은 아직 연결하지 않았습니다. BE가 반환한 Story ID로 `/stories/{id}`에 이동하면 됩니다.
+- 메인에서 GitHub 저장소 URL을 제출하면 `POST /api/stories`를 호출하고 반환된 ID의 `/stories/{id}`로 이동합니다. `.git` 및 끝 슬래시를 정리하며 키·토큰이나 저장소 내부 경로는 받지 않습니다.
 
 ### 이미지 응답 연결 (FE 제안, BE 계약 확정 전)
 
@@ -68,3 +68,18 @@ pages: [
 - `/signup`: 닉네임(2~20자), 이메일, 비밀번호(8자 이상), 비밀번호 확인. 현재 화면용 검증 규칙이며 BE 인증 정책 확정 시 맞춥니다.
 - 공용 페이지 배경은 `app/(auth)`, 폼은 `feature/auth`에서 관리합니다. 메인 헤더와 각 폼에서 상호 이동할 수 있습니다.
 - 인증 API는 아직 없어 제출 시 준비 중 안내만 표시합니다. 인증 성공을 모의하지 않으며 입력값을 전송하거나 브라우저 저장소에 보관하지 않습니다.
+
+## 동화 API 훅과 상태 구독
+
+- `feature/enter-repository-url`의 `useCreateStory()`: `create(repoUrl)`, `state`, `isPending`을 제공합니다. 동시 제출을 막고, 30초 요청 제한과 언마운트 시 취소를 처리합니다. POST는 자동 재시도하지 않습니다. 실패나 타임아웃 후 재요청 시 중복 작업 방지는 BE의 멱등성 정책이 필요합니다.
+- `feature/read-story`의 `useStory(storyId)`: `state`, `refetch()`를 제공합니다. 상태는 `loading / pending / ready / failed / error / timeout`입니다. ID 변경·언마운트·재시도 시 이전 구독을 해제하고 늦은 응답을 무시합니다.
+- `entities/story/api/watch-story.ts`: 전송 방식 선택 지점입니다. 현재 `createPollingStorySubscription({ getStory })`를 사용합니다. 3초 간격(응답 이후) 조회, 요청당 15초, 전체 관찰 5분 제한이며 요청을 겹쳐 보내지 않습니다. 완료·실패·오류에서는 중단합니다.
+- `shared/api`: 공통 HTTP 요청과 상태 코드를 보존하는 `ApiError`를 정의합니다. 도메인별 요청·오류 안내는 `entities/story`가 담당합니다.
+
+### SSE 전환 지점
+
+`StorySubscription` 계약은 `(storyId, { onStory, onError }) => unsubscribe`입니다. BE 이벤트 형식이 확정되면 SSE 어댑터가 이 계약을 구현하고 `watch-story.ts`의 선택만 바꾸면 됩니다. SSE가 상태 알림만 보낼 경우 초기 접속·완료·재접속 시 `getStory(id)`로 저장된 결과를 조회한 뒤 `onStory`로 전달합니다. 연결 해제 시 EventSource와 진행 중인 GET을 정리하고, 완료·실패 시 스트림을 닫아야 합니다. 화면과 훅은 폴링 타이머나 EventSource를 직접 다루지 않습니다.
+
+현재 main의 BE 생성·조회 핸들러는 501을 반환합니다. FE는 이를 성공 처리하지 않고 안내를 표시합니다. 실제 생성·조회와 이미지 응답은 BE 구현 이후 동작합니다. `NEXT_PUBLIC_API_URL`은 `/api`를 제외한 서버 주소이며, FE의 실제 origin이 BE CORS 허용 목록에 있어야 합니다.
+
+검증: `node --test tests/story-api.test.mjs` (기존 TypeScript 의존성을 활용하며 추가 패키지는 필요하지 않음). 외부 호출 없이 요청 형식, 폴링 종료·취소·타임아웃·재시도, URL 검증을 확인합니다.
