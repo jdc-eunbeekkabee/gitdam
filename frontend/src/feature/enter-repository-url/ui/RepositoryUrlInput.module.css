@@ -65,3 +65,11 @@
 @media (prefers-reduced-motion: reduce) {
   .inputBar { transition: none; }
 }
+
+.submit { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--accent-primary); color: var(--text-on-accent); font: inherit; font-size: 24px; cursor: pointer; }
+.submit:hover:not(:disabled) { background: var(--accent-hover); }
+.submit:disabled { opacity: 0.55; cursor: wait; }
+.submit:focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--space-1); }
+.feedback, .error { margin: var(--space-3) var(--space-6) 0; font-size: var(--text-xs); line-height: var(--leading-relaxed); }
+.feedback { color: var(--text-muted); }
+.error { color: var(--text-error); }
