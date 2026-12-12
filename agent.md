@@ -3,6 +3,12 @@
 최종 갱신: 2026-12-12. 새 작업 전 이 문서와 `AGENTS.md`, 실제 Git 상태를 함께 확인한다.
 이 문서는 프로젝트 맥락이며 이후 사용자 지시가 우선한다. 키·토큰 값은 절대 기록하지 않는다.
 
+## 최신 Git 정리
+
+- 사용자 요청으로 새 URL 수집 CLI·Qwen 책 생성 CLI와 관련 테스트·문서를 `feat/llam-rag`에 커밋하고 최신 `origin/main`을 병합한다. 실제 완료 상태는 Git 로그를 확인한다.
+- 커밋 전 관련 테스트 40개 통과. 시스템 Python 전체 테스트는 `pymongo` 미설치로 수집 단계에서 실패했다.
+- `backend/.env.local`과 빈 `backend/package-lock.json`은 커밋에서 제외한다.
+
 ## 사용자 목표와 담당 경계
 
 - 프로젝트: gitdam, 팀 이름은 은비까비의 옛날옛적에. 정글 1박 2일 해커톤, 4인 팀.
@@ -35,6 +41,25 @@
 - 세계관·대사·외형은 창작할 수 있지만 기록에 없는 실패·갈등·동기·해결·배포를 사실로 추가하지 않는다.
 
 ## 현재 구현
+
+- 추가 실제 실행: Stock-Lab URL에서 REST 수집 → 전처리·검증 → Qwen 전체 사건 요약 → Qwen 콘셉트·주요 사건·목차 → 장별 본문 생성을 완료했다. 콘셉트·본문은 에이전트가 수작업 작성한 것이 아니라 모델 응답이다.
+- 새 진입점 `python -m app.crawler <URL> --output <폴더>` 및 `app/crawler/collect.py`를 추가했다. 공개 저장소 전체 커밋·PR·이슈와 맥락을 수집한다. Diff는 미수집이다.
+- Stock-Lab 결과: 커밋 758개, PR 216개, 이슈 0개, 사건 200개, 연결된 GitHub 기여자 5명. 미연결 작성자 identity 63개를 실제 사람 수로 세지 않는다.
+- Stock-Lab 분석은 `backend/data/crawler/stock-lab/`에 로컬 보관(ignored)한다. 기준 SHA는 `50640082574bfcff77b79b074fd17a98771bb4cf`다. 큰 PR의 커밋 조회 제한으로 pr_commit_links는 partial이다.
+- `app/llm/book_demo.py`는 200개 사건을 모두 요약하고 Qwen이 고른 주요 사건 9개로 4장을 생성했다. 나머지 191개는 background_event_ids로 연결하며 모두 본문에 서술한 것은 아니다.
+- 실제 Qwen 결과 제목: `Stock Lab: 퀀트 마법사의 여정`, 본문 합본 4,618자. 결과 폴더는 로컬 TEMP의 `gitdam-stock-lab-run`이다.
+- 해당 폴더: `result.txt`(전체 결과), `novel.txt`, `event_facts.json`, `book_plan.json`, `chapters.json`, `generation.json`, `quality_review.json`, 단계별 입력·응답·검증 캐시.
+- 기록된 모델 호출 25회, 비용 USD 0.02148511. 근거 ID 오류와 기획 형식·순서 오류는 중단 후 Qwen에 재요청했으며 임의로 고쳐 사실로 채택하지 않았다.
+- 생성 성공과 품질 통과는 다르다. 본문은 기술 용어가 많고 CH04에 혼합 언어가 있으며 일부 장은 목표 분량을 초과한다. 인물 동기·성능 주장 등 의미·사실 검토는 미완료다. 원본 생성문은 수작업 수정하지 않았다.
+- 현재 관련 테스트는 40개 통과. 이 후속 구현·실행에 대해 커밋·push는 아직 하지 않았다.
+
+- 2026-12-12 최신 확인: 현재 `feat/llam-rag`의 HEAD는 `4ee6640`(전래동화 UI 및 이미지 동화책 뷰어 구현)이다. `HEAD..origin/main` 파일 차이는 없었다. 브랜치의 커밋 관계와 코드 내용 일치를 구분하고 실제 상태를 다시 확인한다.
+- 프론트 구조 변경: API 호출은 `frontend/src/entities/story/api/story.ts`, 공통 요청은 `frontend/src/shared/api/request.ts`, Story 타입은 `frontend/src/entities/story/model/types.ts`다. 이전 `src/lib/api.ts`, `src/types/story.ts` 경로는 삭제·이동됐다.
+- `Story`는 기존 chapters 외에 선택적 `pages: {src, alt, density?}[]`를 추가했다. FE 이미지 계약 제안이며 백엔드 응답과 확정되지 않았다.
+- 현재 `StoryReader`는 pages 이미지 FlipBook을 표시한다. chapters 본문만으로는 소설을 표시하지 않고 이미지 미준비 안내를 보여준다. 텍스트 소설 출력 연결은 별도 작업이다.
+- `StoryBook`은 GET /api/stories/{id}를 3초 간격, 최대 5분 폴링한다. 로그인·회원가입 UI와 목업 `/stories/preview`가 추가됐다. 이것만으로 실제 인증 기능 완료를 뜻하지 않는다.
+- 홈 URL 입력 컴포넌트는 아직 createStory 호출이나 제출 동작이 연결되지 않았다. createStory API 함수 자체는 존재한다.
+- 백엔드 POST/GET stories는 현재 501, write_chapter는 NotImplementedError다. Qwen 수동 소설 생성 성공과 웹 전체 흐름 완성을 혼동하지 않는다.
 
 - 문체 참고용 `backend/data/folktales/*.jsonl`은 재생성 가능하므로 ignore한다. 원문 `references.json`은 보존·커밋한다.
 - 개발 데이터의 `events.jsonl`, `documents.jsonl`은 현재 검증기와 HandoffDataset이 읽는 필수 전달 파일이므로 추적을 유지한다.
@@ -114,8 +139,8 @@ python -m pytest tests/test_crawler_metadata.py tests/test_crawler_context.py te
 ```
 
 - 마지막 전체 관련 테스트는 25개 통과. 마지막 push 전 어댑터 테스트 4개를 다시 확인했다.
-- 다음으로 제안한 작업은 **새 GitHub URL 하나에서 처음 수집·정규화·사건 구성·전달 파일 생성·검증까지 연결하는 CLI**다.
-- 이 CLI는 아직 미구현이다. 현재 `python -m app.crawler <URL> --output ...`가 동작한다고 안내하지 않는다.
-- 현재 refresh는 기존 스냅샷이 필요하고 사건을 처음부터 생성하지 않는다.
+- 새 URL CLI는 이후 구현해 Stock-Lab으로 실제 실행했다. `python -m app.crawler <URL> --output ...`로 수집하고 `python -m app.llm.book_demo ...`로 생성한다.
+- refresh_metadata는 여전히 기존 스냅샷 보강용이며, 새 수집은 collect.py가 맡는다.
+- 다음 보강 후보는 문체·혼합 언어·분량 및 사실성 검토, DTO 확정, 웹 생성 엔드포인트와 화면 연결이다.
 - 상세 Diff·트리·리뷰·릴리스는 P1, Actions·브랜치는 P2. API 접근 확인과 실제 수집 구현을 구분한다.
 - OpenRouter 호출·Qwen 모델 선택·토큰 예산·구조화 출력은 LLM 담당과 맞춰야 한다.
