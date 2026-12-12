@@ -142,6 +142,16 @@ def test_model_cites_short_ids_and_facts_keep_original_ids():
     assert facts[0]["source_ids"] == ["commit:0", f"commit:{sha}"]
 
 
+@pytest.mark.parametrize("key", ["content", "name"])
+def test_fact_with_renamed_statement_key_is_accepted(key):
+    class Renamed:
+        async def generate(self, **kwargs):
+            return json.dumps({"facts": [{key: "길을 추가", "source_ids": ["s1"]}]})
+
+    facts = asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), Renamed()))
+    assert facts == [{"statement": "길을 추가", "source_ids": ["commit:0"]}]
+
+
 def test_truncated_response_is_requested_again_shorter():
     class Long:
         prompts = ()

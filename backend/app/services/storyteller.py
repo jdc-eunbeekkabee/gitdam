@@ -80,7 +80,13 @@ async def _json(llm, system, prompt, validate):
             continue
         try:
             return validate(_object(text))
-        except (ValueError, KeyError, TypeError, IndexError) as exc:
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            AttributeError,
+        ) as exc:
             previous_response = text
             error = (
                 str(exc)
@@ -127,6 +133,16 @@ async def summarize_cluster(cluster: CommitCluster, llm: LLMClient) -> list[dict
             rows = value["facts"]
             if not isinstance(rows, list) or not rows:
                 raise ValueError("사실 요약 누락")
+            # 일부 모델이 입력 형식을 따라 statement 대신 content나 name으로 답한다.
+            rows = [
+                {
+                    "statement": row.get("statement")
+                    or row.get("content")
+                    or row.get("name"),
+                    "source_ids": row["source_ids"],
+                }
+                for row in rows
+            ]
             for row in rows:
                 if (
                     not isinstance(row["statement"], str)
