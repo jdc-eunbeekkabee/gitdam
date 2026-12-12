@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Pretendard Book";
+  src: url("/fonts/pretendard/PretendardVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 45 920;
+  font-display: swap;
+}
+
 .viewer { width: 100%; outline: none; }
 .viewer:focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--space-2); border-radius: var(--radius-small); }
 .stage { position: relative; width: min(920px, max(520px, calc((100svh - 300px) * 1.5))); max-width: 100%; margin: 0 auto; min-height: 320px; }
@@ -6,26 +14,31 @@
 .mount[data-cover="front"] { transform: translateX(-25%); }
 .mount[data-cover="back"] { transform: translateX(25%); }
 .book { margin: auto; }
+.textStage { width: min(100%, 840px); }
+.textBook :global(.stf__wrapper) { position: relative; height: 100%; }
 .leaf { overflow: hidden; background: var(--surface-book); border: 1px solid #9f8f6a50; box-shadow: inset 0 0 0 1px #fff7; }
 .leaf img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.measure { position: fixed; visibility: hidden; pointer-events: none; inset: 0 auto auto 0; }
 .textPage {
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   padding: clamp(var(--space-5), 4vw, var(--space-10));
   color: var(--text-primary);
-  font-family: var(--type-serif);
+  font-family: "Pretendard Book", var(--type-sans);
   overflow-wrap: anywhere;
-  overscroll-behavior-y: contain;
-}
-.textPage:focus-visible {
-  outline: var(--focus-width) solid var(--focus-outline);
-  outline-offset: calc(-1 * var(--focus-width));
 }
 .textPage h2 {
   margin: 0 0 var(--space-4);
   color: var(--text-story);
   font-size: var(--text-heading-small);
+  font-weight: var(--weight-semibold);
   line-height: var(--leading-heading);
+}
+.textPage h2:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .textPage p {
   font-size: var(--text-base);
