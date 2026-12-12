@@ -1,0 +1,26 @@
+{
+  "valid": true,
+  "ready_for_llm": true,
+  "counts": {
+    "commits": 387,
+    "events": 81,
+    "documents": 390,
+    "rag_chunks": 394
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "code": "inferred_events_need_semantic_review",
+      "count": 81
+    }
+  ],
+  "scope": "structure_and_provenance_only",
+  "checked_at": "2026-12-12T10:43:53.956897+00:00",
+  "file_sha256": {
+    "analysis.json": "22a13b76f126e10e3cfd29984135e57ba9983011b2e8d9aaf2012d72a2c002d0",
+    "llm_context.json": "d54274740b078cffb3ccaa92d3dfdd2e1d4f6cede6be39099707aa7c1ea9cc07",
+    "events.jsonl": "40fa6d2b7f7e73f1f95a91cbc3566fc0859d8d15c7db7f01ecc0ba70df526075",
+    "documents.jsonl": "8c7230cb6b03580c596b6b61810038e66cb2dd39569ff57ea51d13ccf546391b",
+    "manifest.json": "4b030c42241f1fa31eb491c50fa3000faee003f91d63131ce1f22c21340f5e24"
+  }
+}

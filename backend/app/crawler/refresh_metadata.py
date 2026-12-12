@@ -11,6 +11,8 @@ from dotenv import dotenv_values
 
 from app.crawler.metadata import enrich_payload
 from app.crawler.rest import Collector
+from app.crawler.context import refresh_context
+from app.crawler.validate import validate_bundle, validate_payload
 
 
 def write_json(path, value):
@@ -76,11 +78,8 @@ def refresh(folder: Path):
         collector = Collector(client)
         commits = collector.collect("commits", base + "/commits", many=True,
                                     params={"sha": report["collection"]["snapshot_sha"]})
-        # 기존 원문은 유지한다. 다른 항목은 과거 수집 완료를 추측하지 않고 미검증으로 표시한다.
-        statuses = {name: {"status": "partial", "count": count, "reason": "legacy_snapshot_completion_unverified"}
-                    for name, count in (("repository", 1), ("readme", int(bool(repo.get("readme")))),
-                                        ("contributors", len(report.get("contributors", []))),
-                                        ("languages", len(repo.get("languages", {}))))}
+        refresh_context(report, collector, base, report["collection"]["snapshot_sha"])
+        statuses = {}
         # 빈 PR·이슈와 요청 실패를 명시적으로 구분하며, 기존 레코드 범위도 대조한다.
         for name, suffix in (("pull_requests", "/pulls"), ("issues", "/issues")):
             rows = collector.collect(name, base + suffix, many=True, params={"state": "all"})
@@ -101,7 +100,15 @@ def refresh(folder: Path):
         raise RuntimeError("커밋 수집 미완료. 기존 데이터는 유지하며 collection-check.json에 실패 상태를 저장했습니다")
     result = enrich_payload(report, commits, statuses)
     result["collection"]["metadata_verified_at"] = checked_at
+    preflight = validate_payload(result)
+    if not preflight["valid"]:
+        write_json(folder / "collection-check.json", {"items": statuses, "validation": preflight})
+        raise RuntimeError("원문 연결 검증 실패. 기존 전달 데이터는 유지합니다")
     write_bundle(result, folder)
+    validation = validate_bundle(folder)
+    write_json(folder / "validation.json", validation)
+    if not validation["valid"]:
+        raise RuntimeError("전달 데이터의 구조 또는 근거 연결 검증 실패: validation.json을 확인하세요")
     print(json.dumps({"commits": len(result["commits"]), "events": len(result["events"]),
                       "missing_parents": len(result["collection"]["missing_parent_shas"]), "items": statuses}, ensure_ascii=True))
 

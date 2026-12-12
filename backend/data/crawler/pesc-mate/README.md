@@ -9,13 +9,18 @@
 순서는 부모 우선 위상 순서이며 인과관계는 아니다. 순서 인덱스는 0부터 시작한다.
 
 `collection.items`에서 항목별 완료·부분 수집·실패·미수집을 확인한다. PR의
-`complete/count: 0`은 정상적인 빈 결과다. Repository·README·Contributors·Languages는
-기존 원문을 유지하고 완료 기록이 없어 `partial/legacy_snapshot_completion_unverified`로 표시했다.
-원래 `collected_at`과 메타데이터 확인 시각 `metadata_verified_at`은 구분한다.
+`complete/count: 0`은 정상적인 빈 결과다. Repository·README·Contributors·Languages도
+REST API로 다시 수집해 성공한 결과를 반영했다. README는 기준 SHA의 원문이고 다른
+저장소 정보는 조회 시점의 값이다. 갱신 시각·범위는 각 항목의 `checked_at`, `scope`로 확인한다.
+초기 `collected_at`과 메타데이터 확인 시각 `metadata_verified_at`은 구분한다.
 
 대상: https://github.com/PECS-MATE/pesc-mate
 
 ## 읽는 순서
+
+먼저 `validation.json`의 `ready_for_llm`과 `errors`, `warnings`를 확인한다.
+이 결과는 구조와 근거 연결 검사이며 사건 해석이나 이야기의 사실성을 보증하지 않는다.
+파일을 수정했다면 `backend`에서 `python -m app.crawler.validate data/crawler/pesc-mate`로 다시 검사한다.
 
 1. `manifest.json`: 수집 시점, 기준 SHA, 커밋·사건·문서 수를 확인한다.
 2. `llm_context.json`: 프로젝트 목적·기능·기술 배경과 개발자 활동을 확인한다.
