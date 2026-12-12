@@ -143,7 +143,7 @@ export function FlipBook({ pages }: { pages: readonly FlipBookPage[] }) {
       <nav className={styles.controls} aria-label="책장 넘기기">
         <button className={styles.arrow} disabled={atStart || busy || status !== "ready"} onClick={() => turn("previous")} aria-label="이전 페이지">←</button>
         <div className={styles.pageInfo} role="status" aria-live="polite">
-          <span>{atStart ? "표지" : atEnd ? "마지막 장" : endPage === page ? `${page}` : `${page} — ${endPage}`}</span>
+          <span>{hasCover && atStart ? "표지" : atEnd ? "마지막 장" : endPage === page ? `${page + (hasCover ? 0 : 1)}` : `${page + (hasCover ? 0 : 1)} — ${endPage + (hasCover ? 0 : 1)}`}</span>
           <span className={styles.count}>{page + 1}{endPage !== page ? `–${endPage + 1}` : ""} / {pages.length}</span>
         </div>
         <button className={styles.arrow} disabled={atEnd || busy || status !== "ready"} onClick={() => turn("next")} aria-label="다음 페이지">→</button>

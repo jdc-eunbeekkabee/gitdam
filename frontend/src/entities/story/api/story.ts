@@ -1,24 +1,16 @@
 import { request } from "@/shared/api";
-import type { Story } from "../model/types";
+import type { Story, StoryCreated } from "../model/types";
+import { mapStory, mapStoryCreated } from "../model/adapter";
 
-export async function createStory(repoUrl: string, signal?: AbortSignal): Promise<Story> {
-  const story = await request<Story>("/stories", {
+export async function createStory(repoUrl: string, signal?: AbortSignal): Promise<StoryCreated> {
+  return mapStoryCreated(await request<unknown>("/stories", {
     signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ repo_url: repoUrl }),
-  });
-  return validateStory(story);
+    body: JSON.stringify({ repoUrl, style: "TRADITIONAL" }),
+  }));
 }
 
 export async function getStory(id: string, signal?: AbortSignal): Promise<Story> {
-  const story = await request<Story>(`/stories/${encodeURIComponent(id)}`, { signal, cache: "no-store" });
-  return validateStory(story);
-}
-
-function validateStory(story: Story): Story {
-  if (!story || typeof story.id !== "string" || !story.id.trim() || !["pending", "ready", "failed"].includes(story.status)) {
-    throw new Error("Invalid story response");
-  }
-  return story;
+  return mapStory(await request<unknown>(`/stories/${encodeURIComponent(id)}`, { signal, cache: "no-store" }));
 }

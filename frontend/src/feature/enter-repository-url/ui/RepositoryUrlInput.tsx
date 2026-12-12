@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { ApiError } from "@/shared/api";
 import { useRouter } from "next/navigation";
 import { getStoryErrorMessage } from "@/entities/story";
 import { useCreateStory } from "../model/useCreateStory";
@@ -62,6 +64,7 @@ export function RepositoryUrlInput() {
       </p>
       {busy && <p className={styles.feedback} role="status">{isPending ? "이야기 만들기를 요청하고 있어요…" : "이야기 페이지로 이동하고 있어요…"}</p>}
       {error && <p className={styles.error} id="repository-url-error" role="alert">{error}</p>}
+      {state.status === "error" && state.error instanceof ApiError && state.error.status === 401 && <p className={styles.feedback}><Link href="/login">로그인하러 가기 →</Link></p>}
     </form>
   );
 }

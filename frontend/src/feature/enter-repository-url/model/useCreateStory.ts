@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createStory, type Story } from "@/entities/story";
+import { createStory, type StoryCreated } from "@/entities/story";
 
 type CreationState =
   | { status: "idle" | "pending" }
-  | { status: "success"; story: Story }
+  | { status: "success"; story: StoryCreated }
   | { status: "error"; error: Error };
 
 export function useCreateStory() {
@@ -17,7 +17,7 @@ export function useCreateStory() {
     return () => { mounted.current = false; activeRequest.current?.abort(); };
   }, []);
 
-  const create = useCallback(async (repoUrl: string): Promise<Story | null> => {
+  const create = useCallback(async (repoUrl: string): Promise<StoryCreated | null> => {
     if (activeRequest.current) return null;
     const controller = new AbortController();
     activeRequest.current = controller;
