@@ -12,18 +12,19 @@ def _fits_bcrypt(password: str) -> str:
     return password
 
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+# 대소문자만 다른 주소로 중복 가입하거나 로그인에 실패하지 않게 소문자로 맞춘다
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 
 class SignUp(CamelModel):
-    user_id: Name
+    email: Email
     password: Annotated[str, Field(min_length=8, repr=False), AfterValidator(_fits_bcrypt)]
-    email: EmailStr
-    nickname: Name
+    nickname: Nickname
 
 
 class SignIn(CamelModel):
-    user_id: Annotated[str, StringConstraints(strip_whitespace=True)]
+    email: Email
     password: str = Field(repr=False)
 
 

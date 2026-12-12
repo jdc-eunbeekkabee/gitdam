@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from pymongo.asynchronous.database import AsyncDatabase
@@ -24,8 +25,8 @@ Db = Annotated[AsyncDatabase, Depends(get_db)]
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
 async def signup(body: SignUp, db: Db) -> User:
     user = {
-        "_id": body.user_id,
-        "email": body.email.lower(),
+        "_id": str(uuid4()),
+        "email": body.email,
         "password": await hash_password(body.password),
         "nickname": body.nickname,
         "createdAt": datetime.now(UTC),
@@ -33,18 +34,16 @@ async def signup(body: SignUp, db: Db) -> User:
     try:
         await db.users.insert_one(user)
     except DuplicateKeyError:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "이미 사용 중인 아이디 또는 이메일입니다"
-        ) from None
+        raise HTTPException(status.HTTP_409_CONFLICT, "이미 사용 중인 이메일입니다") from None
     return User.model_validate(user)
 
 
 @router.post("/signin")
 async def signin(body: SignIn, response: Response, db: Db) -> User:
-    user = await db.users.find_one({"_id": body.user_id})
+    user = await db.users.find_one({"email": body.email})
     if user is None or not await verify_password(body.password, user["password"]):
         raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다"
+            status.HTTP_401_UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다"
         )
     response.set_cookie(
         SESSION_COOKIE,
