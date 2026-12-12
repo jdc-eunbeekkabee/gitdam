@@ -1,5 +1,18 @@
 # PECS MATE — LLM·RAG 전달 데이터
 
+## 스키마 1.1 변경
+
+사건·문서에 `repository_id`, `snapshot_sha`를 추가했다. RAG 검색 시 두 필드를
+함께 필터링한다. 문서의 사건 연결은 단수 `event_id` 대신 `event_ids` 배열로 통일했다.
+문서에는 `commit_sha`, `pr_numbers`, `issue_numbers`를 명시하며 관련 없는 값은 null/빈 배열이다.
+커밋의 `parent_shas`, `sequence_index`와 사건의 `parent_shas_by_commit`으로 개발 순서를 추적한다.
+순서는 부모 우선 위상 순서이며 인과관계는 아니다. 순서 인덱스는 0부터 시작한다.
+
+`collection.items`에서 항목별 완료·부분 수집·실패·미수집을 확인한다. PR의
+`complete/count: 0`은 정상적인 빈 결과다. Repository·README·Contributors·Languages는
+기존 원문을 유지하고 완료 기록이 없어 `partial/legacy_snapshot_completion_unverified`로 표시했다.
+원래 `collected_at`과 메타데이터 확인 시각 `metadata_verified_at`은 구분한다.
+
 대상: https://github.com/PECS-MATE/pesc-mate
 
 ## 읽는 순서

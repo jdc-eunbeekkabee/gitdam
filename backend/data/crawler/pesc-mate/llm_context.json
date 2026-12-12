@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "repository": {
     "name": "pesc-mate",
     "owner": "PECS-MATE",
@@ -25,7 +25,7 @@
     "scope": "default_branch",
     "snapshot_sha": "0d03afcf42c3e9355f81cb499d0eff01ee804cb8",
     "collected_at": "2026-12-12T08:50:55.122533+00:00",
-    "is_truncated": false,
+    "is_truncated": true,
     "commits_complete": true,
     "pr_commit_links_may_be_truncated": false,
     "text_is_truncated": false,
@@ -39,7 +39,83 @@
       "리뷰는 미수집",
       "언어별 값은 백분율이 아닌 바이트 수",
       "텍스트 마스킹은 알려진 패턴 기반이며 완전한 비밀 탐지는 아님"
-    ]
+    ],
+    "items": {
+      "repository": {
+        "status": "partial",
+        "count": 1,
+        "reason": "legacy_snapshot_completion_unverified",
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "readme": {
+        "status": "partial",
+        "count": 1,
+        "reason": "legacy_snapshot_completion_unverified",
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "contributors": {
+        "status": "partial",
+        "count": 2,
+        "reason": "legacy_snapshot_completion_unverified",
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "languages": {
+        "status": "partial",
+        "count": 9,
+        "reason": "legacy_snapshot_completion_unverified",
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "commits": {
+        "status": "complete",
+        "count": 387,
+        "pages": 4,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "pull_requests": {
+        "status": "complete",
+        "count": 0,
+        "pages": 1,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "issues": {
+        "status": "complete",
+        "count": 1,
+        "pages": 1,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "commit_diffs": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "directory_tree": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "code_reviews": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "releases": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "actions": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      },
+      "branches": {
+        "status": "not_collected",
+        "count": 0,
+        "checked_at": "2026-12-12T10:34:08.082799+00:00"
+      }
+    },
+    "missing_parent_shas": [],
+    "metadata_verified_at": "2026-12-12T10:34:08.082799+00:00"
   },
   "statistics": {
     "total_commits": 387,

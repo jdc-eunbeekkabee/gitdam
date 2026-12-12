@@ -13,5 +13,8 @@
     "llm_context.json",
     "events.jsonl",
     "documents.jsonl"
-  ]
+  ],
+  "schema_version": "1.1",
+  "repository_id": "pecs-mate/pesc-mate",
+  "metadata_verified_at": "2026-12-12T10:34:08.082799+00:00"
 }
