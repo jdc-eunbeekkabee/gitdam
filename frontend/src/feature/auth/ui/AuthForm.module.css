@@ -1,0 +1,27 @@
+.card { width: 100%; max-width: 460px; padding: var(--space-10); border: var(--border-thin) solid var(--border-input); border-radius: var(--radius-card); background: var(--surface-book); box-shadow: var(--shadow-book); }
+.intro { text-align: center; margin-bottom: var(--space-7); }
+.seal { display: inline-block; padding: var(--space-1) var(--space-2); border: var(--border-thin) solid var(--accent-seal); color: var(--accent-seal); font-family: var(--type-serif); font-size: var(--text-brand-size); transform: rotate(-5deg); }
+.eyebrow { margin: var(--space-5) 0 var(--space-3); color: var(--text-story); font-size: var(--text-xs); letter-spacing: var(--tracking-story-small); }
+.intro h1 { margin: 0; font-family: var(--type-serif); font-size: var(--text-heading-small); font-weight: var(--weight-medium); line-height: var(--leading-heading); letter-spacing: var(--tracking-heading); word-break: keep-all; }
+.description { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-relaxed); word-break: keep-all; }
+.form { display: grid; gap: var(--space-5); }
+.field { display: grid; gap: var(--space-2); }
+.field label { color: var(--text-primary); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.field input { width: 100%; min-width: 0; min-height: 52px; padding: var(--space-3) var(--space-4); border: var(--border-thin) solid var(--border-input); border-radius: var(--radius-control); background: var(--surface-input); color: var(--text-input); font: inherit; font-size: var(--text-base); transition: border-color var(--duration-feedback), box-shadow var(--duration-feedback); }
+.field input::placeholder { color: var(--text-muted); font-size: var(--text-sm); }
+.field input:focus { outline: none; border-color: var(--accent-primary); box-shadow: var(--shadow-focus); }
+.field input[aria-invalid="true"] { border-color: var(--text-error); }
+.passwordBox { position: relative; }
+.passwordBox input { padding-right: 72px; }
+.visibility { position: absolute; top: 4px; right: 6px; min-width: 52px; min-height: 44px; padding: var(--space-2); border: 0; border-radius: var(--radius-small); color: var(--text-muted); background: transparent; font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.error { margin: 0; color: var(--text-error); font-size: var(--text-xs); line-height: var(--leading-heading); }
+.submit { display: flex; align-items: center; justify-content: center; position: relative; min-height: 52px; margin-top: var(--space-1); padding: var(--space-3) var(--space-9); border: 0; border-radius: var(--radius-input); background: var(--accent-primary); color: var(--text-on-accent); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer; transition: background var(--duration-feedback); }
+.submit span { position: absolute; right: var(--space-6); }
+.submit:hover { background: var(--accent-hover); }
+.card :is(button, a):focus-visible { outline: var(--focus-width) solid var(--focus-outline); outline-offset: var(--space-1); }
+.notice { margin: 0; padding: var(--space-3) var(--space-4); border: var(--border-thin) solid var(--border-input); border-radius: var(--radius-control); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-relaxed); }
+.switch { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); border-top: var(--border-thin) solid var(--border-input); padding-top: var(--space-6); margin: var(--space-7) 0 0; color: var(--text-muted); font-size: var(--text-xs); }
+.switch a { color: var(--text-story); font-weight: var(--weight-semibold); text-underline-offset: var(--space-1); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) { .card { padding: var(--space-7) var(--space-6); } .intro h1 { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .field input, .submit { transition: none; } }

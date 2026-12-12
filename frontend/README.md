@@ -1,0 +1,70 @@
+# Frontend
+
+FSD를 바탕으로 `app`, `entities`, `feature`, `shared` 네 레이어를 사용합니다.
+Next.js App Router의 라우팅과 전역 설정은 `src/app`에서 관리합니다.
+
+```text
+src/
+├── app/                 # 라우트, 레이아웃, 전역 스타일
+├── entities/
+│   └── story/
+│       ├── api/         # Story 생성·조회 API
+│       ├── model/       # 도메인 타입
+│       └── index.ts     # 슬라이스 공개 API
+├── feature/
+│   └── read-story/
+│       ├── ui/          # 동화책 조회 UI
+│       └── index.ts
+└── shared/
+    ├── api/             # 공통 HTTP 요청
+    └── styles/          # 디자인 토큰 및 사용 규칙
+```
+
+## 의존성 규칙
+
+- 상위 레이어는 하위 레이어만 참조합니다: `app → feature → entities → shared`.
+- 중간 레이어를 건너뛰어 하위 레이어를 참조할 수 있습니다.
+- 같은 레이어의 서로 다른 슬라이스는 직접 참조하지 않습니다.
+- 슬라이스 외부에서는 `index.ts`로 공개한 API를 사용합니다.
+- 슬라이스 내부에서는 상대 경로를 사용합니다.
+- `shared`에는 특정 도메인에 의존하지 않는 공통 코드만 둡니다.
+- 새 기능은 `feature/<기능명>`, 도메인은 `entities/<도메인명>` 아래에 추가합니다.
+  `ui`, `model`, `api` 등의 세그먼트는 필요할 때 만듭니다.
+
+```ts
+import { StoryBook } from "@/feature/read-story";
+import { createStory, getStory, type Story } from "@/entities/story";
+import { request } from "@/shared/api";
+```
+
+## 디자인 토큰
+
+전래동화 테마의 공용 토큰은 [shared/styles/tokens.css](src/shared/styles/tokens.css)에 정의합니다. [사용 규칙](src/shared/styles/README.md)을 참고하세요.
+
+## 동화 읽기
+
+- `/stories/[id]`: `GET /api/stories/{id}`를 조회합니다. `pending`이면 3초 간격으로 확인하며, `ready` 또는 `failed`에서 멈춥니다. 5분 대기 후에는 수동 재확인으로 전환하며 개별 요청 제한은 15초입니다.
+- `/stories/preview`: BE 없이 확인하는 8장(표지·본문 6장·뒤표지)의 이미지 목업 동화책입니다. 실제 생성 결과와 구분하여 표시합니다.
+- `feature/read-story`의 `StoryBook`은 조회 상태를, `StoryReader`는 이미지 책 화면을 담당합니다. 공용 `shared/ui/flip-book`이 page-flip 엔진의 모서리 드래그·클릭·터치·방향키 조작, 그림자, 반응형 양면/단면 보기를 제공합니다. 모션 감소 설정에서는 버튼·방향키로 즉시 전환합니다.
+- URL 입력 폼의 생성 요청/페이지 이동은 아직 연결하지 않았습니다. BE가 반환한 Story ID로 `/stories/{id}`에 이동하면 됩니다.
+
+### 이미지 응답 연결 (FE 제안, BE 계약 확정 전)
+
+```ts
+pages: [
+  { src: "/assets/cover.webp", alt: "표지 설명", density: "hard" },
+  { src: "/assets/page-01.webp", alt: "첫 장의 내용" },
+  { src: "/assets/back.webp", alt: "뒤표지 설명", density: "hard" },
+]
+```
+
+`Story.pages`는 현재 FE의 선택 필드입니다. BE 스키마는 변경하지 않았으며 실제 응답 확정 후 어댑터를 연결해야 합니다. 이미지 목록이 없을 때 목업을 실제 결과처럼 표시하지 않습니다. `src` 순서가 페이지 순서이며, `alt`는 이미지 내 본문을 설명하는 접근성 텍스트입니다. 페이지 비율은 3:4이며 다른 비율도 잘리지 않게 contain 처리합니다. 실서비스에서는 이미지에 클라이언트가 접근 가능한 URL이 필요합니다.
+
+목업 원본은 `public/mock/storybook/*.svg`입니다. 모두 로컬 픽셀 아트 이미지로 네트워크 외부 에셋에 의존하지 않습니다. [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7을 사용합니다. `shared/ui/flip-book/page-flip.d.ts`는 패키지에 선언 파일이 없어 실제 사용하는 공개 API만 명시한 타입입니다.
+
+## 로그인·회원가입 화면
+
+- `/login`: 이메일·비밀번호 입력, 비밀번호 표시 전환.
+- `/signup`: 닉네임(2~20자), 이메일, 비밀번호(8자 이상), 비밀번호 확인. 현재 화면용 검증 규칙이며 BE 인증 정책 확정 시 맞춥니다.
+- 공용 페이지 배경은 `app/(auth)`, 폼은 `feature/auth`에서 관리합니다. 메인 헤더와 각 폼에서 상호 이동할 수 있습니다.
+- 인증 API는 아직 없어 제출 시 준비 중 안내만 표시합니다. 인증 성공을 모의하지 않으며 입력값을 전송하거나 브라우저 저장소에 보관하지 않습니다.
