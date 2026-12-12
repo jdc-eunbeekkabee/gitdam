@@ -49,6 +49,6 @@
 - GET   /api/signout 로그아웃
 
 ### 참고
-- userId, password(bcrypt 암호화 후 저장), email, nickname 회원가입 시 입력받음
-- password는 8자 이상, userId와 email은 중복 불가
-- 로그인은 userId, password로 하고 7일간 쿠키로 유지. 프론트는 요청할 때 `credentials: "include"` 필요
+- email, password(bcrypt 암호화 후 저장), nickname 회원가입 시 입력받음. userId는 서버가 UUID로 생성
+- password는 8자 이상, email은 중복 불가(대소문자 구분 안 함)
+- 로그인은 email, password로 하고 7일간 쿠키로 유지. 프론트는 요청할 때 `credentials: "include"` 필요

@@ -29,14 +29,14 @@
 - 코드 내용은 저장하지 않고 커밋 메타데이터만 쓴다.
 
 ## 2. user
-- userId    string  식별자(가입할 때 입력하는 로그인 아이디)
-- email string  이메일 (중복 불가)
+- userId    string(UUID)    식별자(서버가 생성)
+- email string  이메일 (로그인에 사용, 중복 불가, 소문자로 저장)
 - password  string  비밀번호 (bcrypt 해시)
 - nickname  string  닉네임
 - createdAt datetime    생성(가입) 시각
 
 ### 참고
-- 회원가입 시 userId, email, password, nickname 모두 입력받음. 추가 인증 절차는 생략.
+- 회원가입 시 email, password, nickname 모두 입력받음. 추가 인증 절차는 생략.
 - `users` 컬렉션에 저장하고 `userId`를 `_id`로 쓴다.
 
 ## 3. session
