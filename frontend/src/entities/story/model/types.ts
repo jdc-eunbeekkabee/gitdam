@@ -8,10 +8,18 @@ export interface Chapter {
   commit_shas: string[];
 }
 
+// FE image contract proposal; BE asset response mapping is not finalized.
+export interface StoryPageImage {
+  src: string;
+  alt: string;
+  density?: "hard" | "soft";
+}
+
 export interface Story {
   id: string;
   repo: string; // "owner/name"
   status: StoryStatus;
   title: string | null;
   chapters: Chapter[];
+  pages?: StoryPageImage[];
 }
