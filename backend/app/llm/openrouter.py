@@ -23,7 +23,11 @@ class OpenRouterClient:
                         "model": self.model,
                         "max_tokens": 5000,
                         "temperature": 0.4,
-                        "response_format": {"type": "json_object"},
+                        **(
+                            {"response_format": {"type": "json_object"}}
+                            if "JSON 객체" in system
+                            else {}
+                        ),
                         "reasoning": {"enabled": False},
                         "messages": [
                             {"role": "system", "content": system},
