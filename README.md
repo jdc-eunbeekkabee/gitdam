@@ -48,7 +48,8 @@ backend/
     services/github.py       GitHub 수집
     services/clustering.py   커밋을 챕터로 묶기
     services/storyteller.py  챕터 각색
-    services/pipeline.py     위 세 단계를 순서대로 실행
+    services/illustrator.py  챕터 그림 생성
+    services/pipeline.py     위 네 단계를 순서대로 실행
     llm/base.py              LLM 클라이언트 인터페이스
     rag/retriever.py         전래동화 원문 검색
   data/folktales/            전래동화 원문
@@ -63,7 +64,7 @@ frontend/
 | 담당 | 작업 위치 |
 | --- | --- |
 | 수집·전처리 | `services/github.py`, `services/clustering.py` |
-| LLM 프롬프트·RAG | `services/storyteller.py`, `llm/`, `rag/`, `data/folktales/` |
+| LLM 프롬프트·RAG | `services/storyteller.py`, `services/illustrator.py`, `llm/`, `rag/`, `data/folktales/` |
 | 백엔드 API·캐싱 | `api/`, `core/`, `services/pipeline.py` |
 | 동화책 UI | `frontend/` |
 
@@ -71,12 +72,6 @@ frontend/
 
 ## API
 
-| 메서드 | 경로 | 설명 |
-| --- | --- | --- |
-| POST | `/api/signup` | 회원가입 |
-| POST | `/api/signin` | 로그인. 7일간 쿠키로 유지한다 |
-| GET | `/api/signout` | 로그아웃 |
-| POST | `/api/stories` | `{"repo_url": "..."}`로 동화 생성을 시작한다 |
-| GET | `/api/stories/{id}` | 동화를 조회한다. `status`는 `pending`, `ready`, `failed` 중 하나다 |
+요청과 응답 형식은 [docs/api-spec.md](docs/api-spec.md), DB 구조는 [docs/db-schema.md](docs/db-schema.md)에 있다. 백엔드를 띄우면 http://localhost:8000/docs 에서 직접 호출해 볼 수 있다.
 
-`/api/stories` 엔드포인트는 아직 501을 반환한다.
+수집, 챕터 묶기, 각색이 구현되기 전까지 동화 생성 요청은 `FAILED`로 끝난다.
