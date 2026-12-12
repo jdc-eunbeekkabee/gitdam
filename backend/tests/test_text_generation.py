@@ -204,6 +204,27 @@ def test_only_last_chapter_concludes_the_story():
     assert "마무리하세요" not in first + middle
 
 
+def test_chapter_repeating_earlier_text_is_rewritten_once():
+    old = "다솜은 산지기 돌쇠를 찾아가 길을 물었어요."
+
+    class Writer:
+        def __init__(self):
+            self.inputs = []
+
+        async def generate(self, *, system, prompt):
+            self.inputs.append(json.loads(prompt))
+            return (
+                f"{old} 문이 열렸어요." if len(self.inputs) == 1 else "새벽이 왔어요."
+            )
+
+    writer = Writer()
+    result = asyncio.run(
+        write_chapter(CommitCluster(commits=commits(1)), writer, facts=[], previous=old)
+    )
+    assert result.content == "새벽이 왔어요."
+    assert writer.inputs[1]["repeated_sentences"] == [old]
+
+
 def test_technical_identifier_in_prose_is_repaired():
     class Writer:
         calls = 0

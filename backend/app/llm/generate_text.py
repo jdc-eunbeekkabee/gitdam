@@ -115,7 +115,7 @@ async def generate(source: str, output: Path, model: str = "", resume: bool = Fa
                 plan=plan,
                 facts=facts[i - 1],
                 order=i,
-                previous=chapters[-1].content if chapters else "",
+                previous="\n".join(c.content for c in chapters),
             )
         except Exception:
             write_json(

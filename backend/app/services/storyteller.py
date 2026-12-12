@@ -255,6 +255,17 @@ def _position_rules(order: int, total: int) -> list[str]:
     return rules
 
 
+def _repeated_sentences(text: str, previous: str) -> list[str]:
+    """앞 장에 이미 나온 문장을 찾는다. 짧은 감탄이나 맞장구는 세지 않는다."""
+
+    def sentences(value: str) -> list[str]:
+        parts = re.split(r"(?<=[.!?])[”’\"']?\s+|\n+", value)
+        return [s.strip() for s in parts if len(s.strip()) >= 15]
+
+    seen = set(sentences(previous))
+    return [s for s in sentences(text) if s in seen]
+
+
 async def write_chapter(
     cluster: CommitCluster,
     llm: LLMClient,
@@ -333,6 +344,16 @@ async def write_chapter(
         raise ValueError("소설 본문 응답 검증 실패")
 
     draft = await prose(prompt)
+    if repeated := _repeated_sentences(draft.content, previous):
+        retry = await prose(
+            {
+                **prompt,
+                "validation_error": "앞 장의 문장을 그대로 반복했습니다. 이 문장들을 빼고 current_scene의 새 장면을 쓰세요",
+                "repeated_sentences": repeated[:10],
+            }
+        )
+        if len(_repeated_sentences(retry.content, previous)) < len(repeated):
+            draft = retry
     if re.search(r"[A-Za-z]", draft.content + draft.title):
         draft = await prose(
             {
