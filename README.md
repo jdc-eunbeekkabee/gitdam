@@ -73,6 +73,7 @@ frontend/
 ## API
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 요청과 응답 형식은 [docs/api-spec.md](docs/api-spec.md), DB 구조는 [docs/db-schema.md](docs/db-schema.md)에 있다. 백엔드를 띄우면 http://localhost:8000/docs 에서 직접 호출해 볼 수 있다.
 
 수집, 챕터 묶기, 각색이 구현되기 전까지 동화 생성 요청은 `FAILED`로 끝난다.
@@ -87,3 +88,8 @@ frontend/
 
 `/api/stories` 엔드포인트는 아직 501을 반환한다.
 >>>>>>> e490114 (feat: 회원가입, 로그인, 로그아웃 API 추가 (#4))
+=======
+요청과 응답 형식은 [docs/api-spec.md](docs/api-spec.md), DB 구조는 [docs/db-schema.md](docs/db-schema.md)에 있다. 백엔드를 띄우면 http://localhost:8000/docs 에서 직접 호출해 볼 수 있다.
+
+수집, 챕터 묶기, 각색이 구현되기 전까지 동화 생성 요청은 `FAILED`로 끝난다.
+>>>>>>> 59159cd (feat: 동화 생성, 조회, 공유 API 추가 (#5))

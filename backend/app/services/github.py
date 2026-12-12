@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import asyncio
 import re
 from dataclasses import dataclass
@@ -12,8 +13,20 @@ from app.crawler.collect import collect_repository
 from app.schemas.history import Commit, Issue, PullRequest, RepoHistory
 
 API_URL = "https://api.github.com"
+=======
+import re
+from dataclasses import dataclass
 
+import httpx
+from pydantic import HttpUrl
 
+from app.core.config import settings
+from app.schemas.history import RepoHistory
+>>>>>>> 59159cd (feat: 동화 생성, 조회, 공유 API 추가 (#5))
+
+API_URL = "https://api.github.com"
+
+<<<<<<< HEAD
 class CollectedHistory(RepoHistory):
     """공개 API 스키마를 바꾸지 않고 수집 근거를 생성 단계까지 전달한다."""
 
@@ -21,6 +34,8 @@ class CollectedHistory(RepoHistory):
     documents: list[dict] = Field(default_factory=list)
     repository: dict = Field(default_factory=dict)
 
+=======
+>>>>>>> 59159cd (feat: 동화 생성, 조회, 공유 API 추가 (#5))
 
 class GitHubError(Exception):
     """사용자에게 그대로 보여줄 수 있는 GitHub 오류."""
@@ -41,6 +56,7 @@ class Repo:
 
 def parse_repo_url(url: HttpUrl) -> tuple[str, str]:
     """https://github.com/owner/name 형식의 URL에서 (owner, name)을 꺼낸다."""
+<<<<<<< HEAD
     match = re.fullmatch(
         r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?/?", url.path or "", re.ASCII
     )
@@ -55,6 +71,10 @@ def parse_repo_url(url: HttpUrl) -> tuple[str, str]:
         or not match
         or match[2] in (".", "..")
     ):
+=======
+    match = re.match(r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?(?:/|$)", url.path or "", re.ASCII)
+    if url.host not in ("github.com", "www.github.com") or not match or match[2] in (".", ".."):
+>>>>>>> 59159cd (feat: 동화 생성, 조회, 공유 API 추가 (#5))
         raise GitHubError(422, "GitHub 레포 주소가 아닙니다")
     return match[1], match[2]
 
@@ -95,9 +115,13 @@ async def get_repo(owner: str, name: str, token: str | None) -> Repo:
 
 
 def _not_found() -> GitHubError:
+<<<<<<< HEAD
     return GitHubError(
         404, "레포를 찾을 수 없습니다. 비공개 레포라면 GitHub 토큰이 필요합니다"
     )
+=======
+    return GitHubError(404, "레포를 찾을 수 없습니다. 비공개 레포라면 GitHub 토큰이 필요합니다")
+>>>>>>> 59159cd (feat: 동화 생성, 조회, 공유 API 추가 (#5))
 
 
 def _check(response: httpx.Response, user_token: str | None) -> None:
