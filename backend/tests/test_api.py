@@ -1,5 +1,7 @@
 """실제 MongoDB가 필요하다(docker compose up -d). GitHub, LLM, MinIO는 가짜로 바꿔서 돌린다."""
 
+import json
+import threading
 from datetime import UTC, datetime
 
 import pytest
@@ -125,6 +127,7 @@ def test_login_required(client, repo):
     assert client.post("/api/stories", json=BODY).status_code == 401
     assert client.get("/api/stories").status_code == 401
     assert client.get("/api/stories/x").status_code == 401
+    assert client.get("/api/stories/x/events").status_code == 401
 
 
 def test_create_then_read(client, db, storage, repo, generation):
@@ -184,6 +187,43 @@ def test_failed_image_is_skipped(client, repo, generation, monkeypatch):
     assert story["status"] == "DONE"
     images = story["chapters"][0]["images"]
     assert [url.split("?")[0][-5:] for url in images] == ["1.png", "3.png"]
+
+
+def read_events(response):
+    lines = response.text.splitlines()
+    return [json.loads(line.removeprefix("data: ")) for line in lines if line.startswith("data: ")]
+
+
+def test_events_of_finished_story_send_it_once(client, repo, generation):
+    login(client)
+    story_id = client.post("/api/stories", json=BODY).json()["storyId"]
+    r = client.get(f"/api/stories/{story_id}/events")
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert read_events(r) == [client.get(f"/api/stories/{story_id}").json()]
+
+    login(client, "lee")
+    assert client.get(f"/api/stories/{story_id}/events").status_code == 404
+
+
+def test_events_are_sent_only_on_change(client, db, repo, generation, monkeypatch):
+    monkeypatch.setattr(stories, "WATCH_INTERVAL", 0.02)
+    login(client)
+    story_id = client.post("/api/stories", json=BODY).json()["storyId"]
+    key = f"stories/{story_id}/1/1.png"
+
+    def update(**fields):
+        db.stories.update_one({"_id": story_id}, {"$set": fields})
+
+    update(**{"status": "DRAWING", "chapters.0.imageKeys": []})
+    timers = [
+        threading.Timer(0.3, update, kwargs={"chapters.0.imageKeys": [key]}),
+        threading.Timer(0.6, update, kwargs={"status": "DONE"}),
+    ]
+    for timer in timers:
+        timer.start()
+    events = read_events(client.get(f"/api/stories/{story_id}/events"))
+    seen = [(e["status"], len(e["chapters"][0]["images"])) for e in events]
+    assert seen == [("DRAWING", 0), ("DRAWING", 1), ("DONE", 1)]
 
 
 def test_same_commit_reuses_story_per_user(client, repo, generation):
