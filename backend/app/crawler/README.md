@@ -1,5 +1,19 @@
 # 수집 메타데이터 보강
 
+## 웹 API의 URL 입력 연결
+
+`POST /api/stories`는 기존 인증·저장소 접근 확인 후 백그라운드 파이프라인에서
+`services.github.fetch_history()`를 통해 이 수집기를 호출한다. API가 확인한 `head_sha`를
+고정하여 수집하고 동기 REST I/O는 worker thread에서 실행한다. 사용자 토큰이 우선이며,
+없으면 API 설정의 서버 토큰을 사용한다. 비공개 수집은 사용자 토큰이 제공된 요청에만 허용한다.
+
+요청별 임시 폴더에서 전달 파일을 검증하고 기존 `RepoHistory`로 변환한 뒤 임시 파일을 정리한다.
+원본 사건·RAG 전달 파일을 계속 보관하려면 CLI의 `--output`을 사용한다. 상세 diff는 수집하지
+않으므로 `Commit.files`는 빈 목록이다. 이 연결은 수집 단계 구현이며 챕터 묶기, LLM 클라이언트,
+본문·그림 생성의 미구현 함수를 완성하지 않는다.
+
+외부 호출 없는 연결 검증: `python -m pytest --noconftest tests/test_github_collection.py tests/test_crawler_collect.py -q`
+
 ## 새 URL에서 실제 수집
 
 ```powershell

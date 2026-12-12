@@ -5,7 +5,15 @@
 
 ## 최신 Git 정리
 
+<<<<<<< HEAD
 - 사용자 요청으로 새 URL 수집 CLI·Qwen 책 생성 CLI와 관련 테스트·문서를 `feat/llam-rag`에 커밋하고 최신 `origin/main`을 병합한다. 실제 완료 상태는 Git 로그를 확인한다.
+=======
+- 후속 사용자 요청으로 Git URL 제출 API의 `fetch_history()`를 REST 수집기에 연결했다. API에서 확인한 SHA 고정, worker thread 실행, 요청별 임시 파일 정리, 사용자 토큰 우선 및 명시적 비공개 접근을 적용했다. 프론트·공통 스키마·의존성은 변경하지 않았다.
+- 수집 결과를 기존 `RepoHistory`로 변환한다. 사건·RAG 파일 영구 보관은 CLI 사용 시 지원하며 API 어댑터의 임시 결과는 정리한다. 챕터 묶기·LLM 생성·그림 생성의 미구현 함수는 남아 있다.
+- 수집 연결과 기존 검증 테스트는 외부 API·MongoDB 없이 `--noconftest`로 실행한다. 전체 API 통합 실행 확인과 구분한다.
+
+- 사용자 요청으로 새 URL 수집 CLI·Qwen 책 생성 CLI와 관련 테스트·문서를 `feat/llam-rag`의 `3285e82`에 커밋했다. `origin/main`의 `9069c3d`를 병합하며 프론트 add/add 충돌 13개는 최신 main의 인증·동화 API 연결 코드를 유지해 해결했다.
+>>>>>>> 8f6f40b (feat: Git URL 입력을 REST 수집기에 연결)
 - 커밋 전 관련 테스트 40개 통과. 시스템 Python 전체 테스트는 `pymongo` 미설치로 수집 단계에서 실패했다.
 - `backend/.env.local`과 빈 `backend/package-lock.json`은 커밋에서 제외한다.
 

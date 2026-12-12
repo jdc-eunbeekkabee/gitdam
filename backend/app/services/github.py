@@ -1,11 +1,15 @@
+import asyncio
 import re
 from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 from pydantic import HttpUrl
 
 from app.core.config import settings
-from app.schemas.history import RepoHistory
+from app.crawler.collect import collect_repository
+from app.schemas.history import Commit, Issue, PullRequest, RepoHistory
 
 API_URL = "https://api.github.com"
 
@@ -29,8 +33,10 @@ class Repo:
 
 def parse_repo_url(url: HttpUrl) -> tuple[str, str]:
     """https://github.com/owner/name 형식의 URL에서 (owner, name)을 꺼낸다."""
-    match = re.match(r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?(?:/|$)", url.path or "", re.ASCII)
-    if url.host not in ("github.com", "www.github.com") or not match or match[2] in (".", ".."):
+    match = re.fullmatch(r"/([A-Za-z0-9-]+)/([\w.-]+?)(?:\.git)?/?", url.path or "", re.ASCII)
+    if (url.scheme != "https" or url.host not in ("github.com", "www.github.com")
+            or url.username or url.password or url.query or url.fragment
+            or url.port not in (None, 443) or not match or match[2] in (".", "..")):
         raise GitHubError(422, "GitHub 레포 주소가 아닙니다")
     return match[1], match[2]
 
@@ -96,4 +102,32 @@ async def fetch_history(repo: Repo, token: str | None) -> RepoHistory:
 
     token은 사용자가 넣은 토큰이다. 없으면 서버 토큰을 쓴다.
     """
-    raise NotImplementedError
+    return await asyncio.to_thread(_collect_history, repo, token)
+
+
+def _collect_history(repo: Repo, token: str | None) -> RepoHistory:
+    # 요청별 임시 폴더를 사용해 동시 수집 간 결과와 비공개 자료가 섞이지 않게 한다.
+    with TemporaryDirectory(prefix="gitdam-collection-") as folder:
+        report = collect_repository(
+            f"https://github.com/{repo.owner}/{repo.name}", Path(folder),
+            token=token or settings.github_token or "",
+            snapshot_sha=repo.head_sha, allow_private=bool(token),
+        )
+        return _to_history(report)
+
+
+def _to_history(report: dict) -> RepoHistory:
+    documents = {doc["document_id"]: doc for doc in report["documents"]}
+    commits = []
+    for row in sorted(report["commits"], key=lambda c: c["sequence_index"]):
+        doc = documents[f"commit:{row['sha']}"]
+        commits.append(Commit(
+            sha=row["sha"], message=doc["content"], author=doc["author"],
+            committed_at=doc["date"], files=[],  # 상세 diff는 미수집
+        ))
+    return RepoHistory(
+        repo=f"{report['repository']['owner']}/{report['repository']['name']}",
+        commits=commits,
+        pull_requests=[PullRequest.model_validate(row) for row in report["pull_requests"]],
+        issues=[Issue.model_validate(row) for row in report["issues"]],
+    )

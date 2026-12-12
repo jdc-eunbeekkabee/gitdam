@@ -136,11 +136,13 @@ def build_report(repo, snapshot, branch, raw_commits, pulls, issues, association
     return report
 
 
-def collect_repository(url: str, folder: Path):
+def collect_repository(url: str, folder: Path, *, token: str | None = None,
+                       snapshot_sha: str | None = None, allow_private: bool = False):
     repo = repo_from_url(url)
     config = settings()
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "gitdam-crawler"}
-    token = config.get("GITHUB_TOKEN") or config.get("GH_TOKEN")
+    if token is None:
+        token = config.get("GITHUB_TOKEN") or config.get("GH_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
     base = f"/repos/{repo}"
@@ -149,13 +151,16 @@ def collect_repository(url: str, folder: Path):
     with httpx.Client(base_url="https://api.github.com", headers=headers, timeout=60) as client:
         collector = Collector(client)
         meta = collector.collect("repository", base)
-        if not meta or meta.get("private"):
-            raise ValueError("공개 저장소 정보를 읽을 수 없습니다")
+        if not meta or (meta.get("private") and not (allow_private and token)):
+            raise ValueError("저장소 정보를 읽을 수 없거나 비공개 저장소 접근이 허용되지 않았습니다")
         branch = meta["default_branch"]
-        head = collector.collect("branch_head", base + f"/branches/{branch}")
-        if not head:
-            raise ValueError("기본 브랜치 HEAD를 확인할 수 없습니다")
-        snapshot = head["commit"]["sha"]
+        if snapshot_sha:
+            snapshot = snapshot_sha
+        else:
+            head = collector.collect("branch_head", base + f"/branches/{branch}")
+            if not head:
+                raise ValueError("기본 브랜치 HEAD를 확인할 수 없습니다")
+            snapshot = head["commit"]["sha"]
         commits = collector.collect("commits", base + "/commits", many=True, params={"sha": snapshot})
         raw_pulls = collector.collect("pull_requests", base + "/pulls", many=True, params={"state": "all"})
         raw_issues = collector.collect("issues", base + "/issues", many=True, params={"state": "all"})
