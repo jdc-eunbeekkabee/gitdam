@@ -10,7 +10,12 @@ from app.schemas.story import ChapterDoc, Character
 from app.services.clustering import cluster_commits
 from app.services.github import Repo, fetch_history
 from app.services.illustrator import CUTS_PER_CHAPTER, draw_cut
-from app.services.storyteller import write_chapter, write_frame
+from app.services.storyteller import (
+    plan_story,
+    summarize_cluster,
+    write_chapter,
+    write_frame,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -32,9 +37,18 @@ async def generate_story(
 
         await save(status="WRITING")
         llm = create_llm()
+        facts = [await summarize_cluster(cluster, llm) for cluster in clusters]
+        plan = await plan_story(history, clusters, facts, llm)
         chapters: list[ChapterDoc] = []
         for order, cluster in enumerate(clusters, start=1):
-            draft = await write_chapter(cluster, llm)
+            draft = await write_chapter(
+                cluster,
+                llm,
+                plan=plan,
+                facts=facts[order - 1],
+                order=order,
+                previous=chapters[-1].content if chapters else "",
+            )
             chapters.append(
                 ChapterDoc(
                     order=order,
@@ -46,7 +60,7 @@ async def generate_story(
             )
             await save(chapters=[c.model_dump(by_alias=True) for c in chapters])
 
-        frame = await write_frame(history, chapters, llm)
+        frame = await write_frame(history, chapters, llm, plan=plan)
         # 그림을 그리는 동안 글부터 읽을 수 있게 먼저 저장한다
         await save(status="DRAWING", **frame.model_dump(by_alias=True))
         await _draw_chapters(db, storage, story_id, chapters, frame.characters)

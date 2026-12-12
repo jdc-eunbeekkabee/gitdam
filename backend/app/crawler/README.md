@@ -1,5 +1,38 @@
 # 수집 메타데이터 보강
 
+## 웹 API의 URL 입력 연결
+
+`POST /api/stories`는 기존 인증·저장소 접근 확인 후 백그라운드 파이프라인에서
+`services.github.fetch_history()`를 통해 이 수집기를 호출한다. API가 확인한 `head_sha`를
+고정하여 수집하고 동기 REST I/O는 worker thread에서 실행한다. 사용자 토큰이 우선이며,
+없으면 API 설정의 서버 토큰을 사용한다. 비공개 수집은 사용자 토큰이 제공된 요청에만 허용한다.
+
+요청별 임시 폴더에서 전달 파일을 검증하고 기존 `RepoHistory`로 변환한 뒤 임시 파일을 정리한다.
+원본 사건·RAG 전달 파일을 계속 보관하려면 CLI의 `--output`을 사용한다. 상세 diff는 수집하지
+않으므로 `Commit.files`는 빈 목록이다. 후속 LLM 작업에서 챕터 묶기·OpenRouter 클라이언트·
+본문 생성까지 연결했다. 그림 생성은 아직 미구현이며 글 생성 실행은 `backend/app/llm/README.md`를 참고한다.
+
+외부 호출 없는 연결 검증: `python -m pytest --noconftest tests/test_github_collection.py tests/test_crawler_collect.py -q`
+
+## 새 URL에서 실제 수집
+
+```powershell
+# backend에서 실행
+python -m app.crawler https://github.com/Krafton-Jungle-10-Final-Project/Stock-Lab.git --output data/crawler/stock-lab
+```
+
+공개 저장소 기본 브랜치의 HEAD를 고정하고 전체 커밋·PR·이슈 목록과 기능 PR의
+커밋 연결을 REST API로 수집한다. Repository·README·Contributors·Languages도 수집한다.
+기능 PR 우선, 이슈 번호 참조, 인접 시각·메시지 유형 순으로 사건 후보를 만든다.
+파일 Diff는 아직 수집하지 않으므로 변경 영역을 추정하지 않는다.
+dev/main/develop/master 출발 통합 PR은 문서로 보존하되 기능 사건 그룹화 근거에서는 제외한다.
+큰 PR의 250개 커밋 제한·요청 실패는 `pr_commit_links.partial`과 사유로 표시한다.
+미연결 작성자는 별도 identity로 보존하며 `total_author_identities`를 사람 수로 해석하지 않는다.
+`total_contributors`는 GitHub 계정이 연결된 작성자 수, `repository_contributors`는 API 기여자 프로필이다.
+새 Stock-Lab 산출물은 현재 `.gitignore`에 따라 로컬 보관한다.
+
+검증된 전달 파일로 소설을 만드는 실제 실행은 `backend/app/llm/README.md`를 참고한다.
+
 현재 LLM 전달 스냅샷의 사건 구성을 유지하면서 REST API로 부모 관계와 P0 항목의
 조회 완료 상태를 확인한다. 새로운 저장소의 사건 생성기는 포함하지 않는다.
 

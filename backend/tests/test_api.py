@@ -25,7 +25,11 @@ class FakeStorage(Minio):
 
     def __init__(self):
         super().__init__(
-            "localhost:9000", access_key="k", secret_key="s", secure=False, region="us-east-1"
+            "localhost:9000",
+            access_key="k",
+            secret_key="s",
+            secure=False,
+            region="us-east-1",
         )
         self.files = {}
 
@@ -61,27 +65,43 @@ def generation(monkeypatch):
     """파이프라인 단계를 가짜로 바꾸고, 몇 번 실행됐는지 센다."""
     runs = []
     commit = Commit(
-        sha="a", message="fix", author="kim", committed_at=datetime(2026, 12, 11, tzinfo=UTC)
+        sha="a",
+        message="fix",
+        author="kim",
+        committed_at=datetime(2026, 12, 11, tzinfo=UTC),
     )
 
     async def fetch_history(repo, token):
         runs.append(token)
         return RepoHistory(repo="owner/repo", commits=[commit])
 
-    async def write_chapter(cluster, llm):
+    async def write_chapter(cluster, llm, **kwargs):
         return ChapterDraft(title="옛날 옛적에", content="호랑이가 살았어요")
 
-    async def write_frame(history, chapters, llm):
+    async def write_frame(history, chapters, llm, **kwargs):
         characters = [Character(login="kim", role="나무꾼")]
-        return StoryFrame(title="404의 숲", characters=characters, moral="테스트를 쓰자")
+        return StoryFrame(
+            title="404의 숲", characters=characters, moral="테스트를 쓰자"
+        )
 
     async def draw_cut(chapter, characters, cut):
         return b"png"
 
     monkeypatch.setattr(pipeline, "fetch_history", fetch_history)
     monkeypatch.setattr(pipeline, "draw_cut", draw_cut)
-    monkeypatch.setattr(pipeline, "cluster_commits", lambda h: [CommitCluster(commits=h.commits)])
+    monkeypatch.setattr(
+        pipeline, "cluster_commits", lambda h: [CommitCluster(commits=h.commits)]
+    )
     monkeypatch.setattr(pipeline, "create_llm", lambda: None)
+
+    async def summarize_cluster(cluster, llm):
+        return []
+
+    async def plan_story(history, clusters, facts, llm):
+        return None
+
+    monkeypatch.setattr(pipeline, "summarize_cluster", summarize_cluster)
+    monkeypatch.setattr(pipeline, "plan_story", plan_story)
     monkeypatch.setattr(pipeline, "write_chapter", write_chapter)
     monkeypatch.setattr(pipeline, "write_frame", write_frame)
     return runs
@@ -97,7 +117,9 @@ def login(client, name="kim"):
             "nickname": name,
         },
     )
-    r = client.post("/api/signin", json={"email": f"{name}@example.com", "password": "password1"})
+    r = client.post(
+        "/api/signin", json={"email": f"{name}@example.com", "password": "password1"}
+    )
     assert r.status_code == 200
 
 
@@ -211,7 +233,10 @@ def test_same_commit_reuses_story_per_user(client, repo, generation):
     login(client, "lee")
     assert client.get("/api/stories").json() == []
     assert client.get(f"/api/stories/{first}").status_code == 404
-    assert client.post("/api/stories", json=BODY).json() == {"storyId": first, "status": "DONE"}
+    assert client.post("/api/stories", json=BODY).json() == {
+        "storyId": first,
+        "status": "DONE",
+    }
     assert len(client.get("/api/stories").json()) == 1
     assert len(generation) == 1
 
@@ -231,7 +256,9 @@ def test_failed_story_is_retried(client, repo, generation, monkeypatch):
     assert client.get(f"/api/stories/{story_id}").json()["status"] == "DONE"
 
 
-def test_private_story_can_be_shared_and_token_is_not_stored(client, db, repo, generation):
+def test_private_story_can_be_shared_and_token_is_not_stored(
+    client, db, repo, generation
+):
     login(client)
     repo.private = True
     body = BODY | {"githubToken": "ghp_secret"}
@@ -256,7 +283,8 @@ def test_repo_access_is_checked_even_when_cached(client, repo, generation, monke
 
 
 @pytest.mark.parametrize(
-    "url", ["https://example.com/a/b", "https://github.com/a", "https://github.com/a/.."]
+    "url",
+    ["https://example.com/a/b", "https://github.com/a", "https://github.com/a/.."],
 )
 def test_rejects_non_repo_urls(client, url):
     login(client)
