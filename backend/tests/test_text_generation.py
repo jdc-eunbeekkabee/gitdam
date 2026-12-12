@@ -116,14 +116,9 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         history.commits[0].message = "x" * 25001
         clusters = cluster_commits(history)
         llm = FakeLLM()
-        facts = [await summarize_cluster(c, llm) for c in clusters]
-        pieces = [
-            s["content"]
-            for p in llm.inputs
-            if "sources" in p
-            for s in p["sources"]
-            if s["id"] == "commit:0"
-        ]
+        facts = [await summarize_cluster(clusters[0], llm)]
+        pieces = [s["content"] for p in llm.inputs for s in p["sources"]]
+        facts.append(await summarize_cluster(clusters[1], llm))
         assert "".join(pieces) == history.commits[0].message
         plan = await plan_story(history, clusters, facts, llm)
         chapter = await write_chapter(
@@ -134,6 +129,16 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         assert llm.inputs[-1]["story_plan"]["characters"] == ["지도 장인"]
 
     asyncio.run(run())
+
+
+def test_model_cites_short_ids_and_facts_keep_original_ids():
+    sha = "5ceda06b3725166af67325e28041c9b4fe96087c"
+    cluster = CommitCluster(commits=commits(2))
+    cluster.commits[1].sha = sha
+    llm = FakeLLM()
+    facts = asyncio.run(summarize_cluster(cluster, llm))
+    assert [s["id"] for s in llm.inputs[0]["sources"]] == ["s1", "s2"]
+    assert facts[0]["source_ids"] == ["commit:0", f"commit:{sha}"]
 
 
 def test_fake_evidence_rejected_after_one_repair():
@@ -147,7 +152,7 @@ def test_fake_evidence_rejected_after_one_repair():
             )
 
     llm = Bad()
-    with pytest.raises(ValueError, match="검증"):
+    with pytest.raises(ValueError, match="검증 실패: 사실 요약 근거 오류"):
         asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
     assert llm.calls == 2
 

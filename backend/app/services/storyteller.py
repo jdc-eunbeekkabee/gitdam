@@ -82,7 +82,7 @@ async def _json(llm, system, prompt, validate):
                 if type(exc) is ValueError
                 else "출력 형식 또는 근거 연결을 확인하고 완전한 JSON 객체를 다시 반환하세요"
             )
-    raise ValueError("모델 응답의 형식·근거 검증 실패")
+    raise ValueError(f"모델 응답의 형식·근거 검증 실패: {error}")
 
 
 async def summarize_cluster(cluster: CommitCluster, llm: LLMClient) -> list[dict]:
@@ -96,10 +96,12 @@ async def summarize_cluster(cluster: CommitCluster, llm: LLMClient) -> list[dict
         for c in cluster.commits
         if f"commit:{c.sha}" not in known
     )
+    # 모델이 40자 SHA를 옮겨 적다 틀리므로 짧은 번호로 인용받고 원래 ID로 되돌린다.
+    original_ids = {f"s{n}": s["id"] for n, s in enumerate(sources, 1)}
     # 긴 본문도 자르지 않고 모든 조각을 처리한다.
     pieces = [
-        {"id": s["id"], "content": s["content"][i : i + 10000]}
-        for s in sources
+        {"id": short_id, "content": s["content"][i : i + 10000]}
+        for short_id, s in zip(original_ids, sources, strict=True)
         for i in range(0, max(1, len(s["content"])), 10000)
     ]
     batches, batch, size = [], [], 0
@@ -129,7 +131,10 @@ async def summarize_cluster(cluster: CommitCluster, llm: LLMClient) -> list[dict
                     or not set(row["source_ids"]) <= allowed_ids
                 ):
                     raise ValueError("사실 요약 근거 오류")
-            return rows
+            return [
+                {**row, "source_ids": [original_ids[i] for i in row["source_ids"]]}
+                for row in rows
+            ]
 
         facts.extend(
             await _json(
