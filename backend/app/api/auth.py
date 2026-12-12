@@ -11,6 +11,7 @@ from app.core.auth import (
     SESSION_TTL,
     create_session,
     delete_session,
+    get_current_user,
     hash_password,
     verify_password,
 )
@@ -54,6 +55,12 @@ async def signin(body: SignIn, response: Response, db: Db) -> User:
         samesite="lax",
     )
     return User.model_validate(user)
+
+
+@router.get("/me")
+async def me(user: Annotated[User, Depends(get_current_user)]) -> User:
+    """로그인한 사용자의 정보를 돌려준다. 로그인하지 않았으면 401이다."""
+    return user
 
 
 @router.get("/signout", status_code=status.HTTP_204_NO_CONTENT)
