@@ -1,8 +1,11 @@
+import asyncio
+from collections.abc import AsyncIterable
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi.sse import EventSourceResponse
 from minio import Minio
 from pymongo import ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
@@ -20,12 +23,26 @@ Db = Annotated[AsyncDatabase, Depends(get_db)]
 Storage = Annotated[Minio, Depends(get_storage)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
+# SSE로 변화를 보내기 위해 DB를 확인하는 간격(초)
+WATCH_INTERVAL = 1.0
+
 
 def _to_story(doc: dict, storage: Minio) -> Story:
     """저장된 그림 키를 링크로 바꿔 응답 형식으로 만든다."""
     for chapter in doc["chapters"]:
         chapter["images"] = [image_url(storage, key) for key in chapter["imageKeys"]]
     return Story.model_validate(doc)
+
+
+async def _find_own_story(story_id: str, db: Db, user: CurrentUser) -> dict:
+    """본인이 요청한 동화를 찾는다."""
+    doc = await db.stories.find_one({"_id": story_id, "userIds": user.user_id})
+    if doc is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "동화를 찾을 수 없습니다")
+    return doc
+
+
+OwnStory = Annotated[dict, Depends(_find_own_story)]
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
@@ -96,12 +113,28 @@ async def list_stories(db: Db, user: CurrentUser) -> list[StorySummary]:
 
 
 @router.get("/{story_id}")
-async def get_story(story_id: str, db: Db, storage: Storage, user: CurrentUser) -> Story:
-    """본인이 요청한 동화를 조회한다. 프론트는 DONE이나 FAILED가 될 때까지 폴링한다."""
-    doc = await db.stories.find_one({"_id": story_id, "userIds": user.user_id})
-    if doc is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "동화를 찾을 수 없습니다")
+async def get_story(doc: OwnStory, storage: Storage) -> Story:
+    """본인이 요청한 동화를 조회한다."""
     return _to_story(doc, storage)
+
+
+@router.get("/{story_id}/events", response_class=EventSourceResponse)
+async def watch_story(doc: OwnStory, db: Db, storage: Storage) -> AsyncIterable[Story]:
+    """동화가 바뀔 때마다 전체 내용을 SSE로 보낸다. 연결하면 현재 상태를 바로 보낸다.
+
+    DONE이나 FAILED를 보내면 끝난다. 브라우저는 끊긴 연결을 다시 맺으므로
+    클라이언트가 이때 close()를 호출해야 한다.
+    """
+    last = None
+    while doc is not None:
+        story = _to_story(doc, storage)
+        if story != last:
+            yield story
+            last = story
+        if story.status in ("DONE", "FAILED"):
+            return
+        await asyncio.sleep(WATCH_INTERVAL)
+        doc = await db.stories.find_one({"_id": story.story_id})
 
 
 @router.get("/{story_id}/share")
