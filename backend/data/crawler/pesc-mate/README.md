@@ -16,6 +16,10 @@ REST API로 다시 수집해 성공한 결과를 반영했다. README는 기준 
 
 대상: https://github.com/PECS-MATE/pesc-mate
 
+LLM 코드에서 직접 읽는 방법은 `backend/app/crawler/README.md`의
+`HandoffDataset` 예제를 참고한다. 사건 ID로 원문 근거를 가져오며 저장소·기준 SHA가
+다르면 거부한다. 입력 예산 초과는 `requires_summarization`으로 확인한다.
+
 ## 읽는 순서
 
 먼저 `validation.json`의 `ready_for_llm`과 `errors`, `warnings`를 확인한다.

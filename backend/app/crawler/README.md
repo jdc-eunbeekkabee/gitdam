@@ -55,3 +55,42 @@ RAG에서는 `(repository_id, snapshot_sha)`를 항상 필터로 사용하고 `e
 
 단독 검증은 전달 가능하면 종료 코드 0, 오류 또는 P0 미완료면 1을 반환한다.
 이 검사는 이야기의 의미·인과관계·사실 해석을 보증하지 않는다.
+
+## LLM 담당자용 데이터 조회
+
+`HandoffDataset`은 로드할 때 파일을 다시 검사하고 요청한 저장소·기준 SHA와 대조한다.
+Ollama, 벡터 검색, 장 구성은 실행하지 않는다.
+
+```python
+import json
+from pathlib import Path
+from app.crawler.handoff import HandoffDataset
+
+folder = Path("data/crawler/pesc-mate")
+manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+dataset = HandoffDataset(
+    folder,
+    repository_id="PECS-MATE/pesc-mate",
+    snapshot_sha=manifest["snapshot_sha"],
+)
+context = dataset.context()             # 책 전체에서 공유하는 프로젝트 배경
+timeline = dataset.event_index()        # 전체 사건 검토용 목록
+item = dataset.event_input(timeline[0]["event_id"], max_evidence_chars=16000)
+if item["requires_summarization"]:
+    remaining = dataset.documents(item["omitted_document_ids"])
+    # LLM 담당: 나머지 자료를 나누어 사실 요약하고 근거 ID를 보존한다.
+```
+
+`evidence_document_ids`는 해당 사건의 모든 근거 ID다. 문자 예산 때문에 생략한 원문도
+이 목록과 `omitted_document_ids`로 추적하고 `documents()`로 다시 가져올 수 있다.
+예산은 근거 원문 content에만 적용되며 사건 메타데이터·공통 맥락·프롬프트 토큰 수는 포함하지 않는다.
+모델 토큰 예산 배정과 요약은 LLM 담당자가 처리한다. 반환 객체를 수정해도 공유 데이터는 바뀌지 않는다.
+
+CLI로도 사건 하나의 입력 예시를 출력할 수 있다. 기준 SHA는 `manifest.json`에서 확인한다.
+
+```powershell
+python -m app.crawler.handoff data/crawler/pesc-mate --repository-id PECS-MATE/pesc-mate --snapshot-sha <기준_SHA> --event E0001 --output "$env:TEMP/gitdam-llm-handoff"
+```
+
+출력은 `llm_context.json`, `event_index.json`, `event_input.json`이다.
+출력 폴더를 원본 데이터 폴더와 같게 지정하면 거부한다. 사건별 입력 예시는 원본과 별도로 보관한다.
