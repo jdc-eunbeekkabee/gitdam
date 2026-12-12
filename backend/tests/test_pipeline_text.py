@@ -42,7 +42,11 @@ class Model:
                     "characters": [],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
-                    "chapter_titles": ["처음", "다음"],
+                    "premise": "마을의 길을 잇는 일",
+                    "outline": [
+                        {"title": "처음", "scene": "첫 길을 그린다"},
+                        {"title": "다음", "scene": "길을 이어 그린다"},
+                    ],
                 }
             )
         return json.dumps(

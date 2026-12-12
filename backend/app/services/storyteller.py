@@ -20,10 +20,16 @@ class StoryFrame(BaseModel):
     moral: str
 
 
+class ChapterOutline(BaseModel):
+    title: str = Field(min_length=1)
+    scene: str = Field(min_length=1)
+
+
 class StoryPlan(StoryFrame):
     setting: str = Field(min_length=1)
+    premise: str = Field(min_length=1)
     term_mapping: dict[str, str]
-    chapter_titles: list[str]
+    outline: list[ChapterOutline]
 
 
 FACT_RULES = (
@@ -184,16 +190,17 @@ async def plan_story(history, clusters, facts, llm) -> StoryPlan:
 
     def validate(value):
         plan = StoryPlan.model_validate(value)
-        if len(plan.chapter_titles) != len(clusters) or any(
-            not t.strip() for t in plan.chapter_titles
-        ):
-            raise ValueError("장 수가 다릅니다")
+        if len(plan.outline) != len(clusters):
+            raise ValueError(
+                f"outline은 정확히 {len(clusters)}개여야 합니다 "
+                f"(받은 개수: {len(plan.outline)})"
+            )
         if any(c.login not in authors for c in plan.characters):
             raise ValueError("입력에 없는 기여자")
         return plan
 
     prompt = {
-        "task": "전체 개발 흐름을 검토해 한국 전래동화풍 책 공통 설정을 만드세요. 주어진 장 순서와 장 수를 유지하세요. 캐릭터 role에 고유한 한국어 이름·외형·역할을 반드시 적고 주요 기여자만 선택하세요. login은 내부 식별용입니다. 교훈은 인품 평가가 아닌 이야기 주제로 적으세요. 기술 개념은 term_mapping에서 한국어 사물로 대응시키고 현대 기술명을 그대로 부르지 마세요.",
+        "task": "전체 개발 흐름을 검토해 처음부터 끝까지 이어지는 한국 전래동화 한 편의 줄거리를 만드세요. 장마다 따로 끝나는 이야기 모음이 아닙니다. premise에는 이 프로젝트가 만들려는 것을 동화 속 사물로 옮긴, 책 전체를 이끄는 중심 과제 하나를 적으세요. 기록에 없는 재난·고장·악당·분실로 이야기를 시작하지 마세요. outline은 주어진 장 순서와 장 수를 유지해 output_schema와 같은 개수로 적으세요. scene에는 그 장의 facts에서 가장 중요한 변화 한두 가지를 골라 누가 무엇을 새로 만들거나 고치거나 바꾸었는지 동화 사물로 한두 문장 적되, 앞 장의 결과를 이어받아 중심 과제가 한 걸음 나아가게 하세요. 장마다 장소·행동·등장인물을 다르게 하고 같은 장면을 되풀이하지 마세요. 첫 장에서 과제가 시작되고 마지막 장에서만 이야기를 마무리하세요. 제목에는 장 번호를 붙이지 마세요. 캐릭터 role에 고유한 한국어 이름·외형·역할을 반드시 적고 주요 기여자만 선택하세요. login은 내부 식별용입니다. 교훈은 인품 평가가 아닌 이야기 주제로 적으세요. 기술 개념은 term_mapping에서 한국어 사물로 대응시키고 현대 기술명을 그대로 부르지 마세요. term_mapping은 책 전체에서 되풀이되는 핵심 개념 8개만, output_schema의 칸 수에 맞춰 키와 값 모두 짧은 명사로 적고 facts 문장을 옮겨 적지 마세요.",
         "repository": history.repo,
         "project_purpose_reference_only": getattr(history, "repository", {}).get(
             "description", ""
@@ -203,10 +210,20 @@ async def plan_story(history, clusters, facts, llm) -> StoryPlan:
         "output_schema": {
             "title": "책 제목",
             "setting": "세계관",
+            "premise": "책 전체를 이끄는 중심 과제",
             "characters": [{"login": "입력 기여자", "role": "고유 캐릭터 설정"}],
             "moral": "이야기 주제",
-            "term_mapping": {"개발 개념": "동화 표현"},
-            "chapter_titles": ["장별 제목"],
+            "term_mapping": {
+                f"핵심 개발 개념 {i}": f"동화 사물 {i}" for i in range(1, 9)
+            },
+            "outline": [
+                {
+                    "order": i,
+                    "title": f"{i}장 제목",
+                    "scene": f"facts {i}번 장에서 새로 벌어지는 일",
+                }
+                for i in range(1, len(clusters) + 1)
+            ],
         },
     }
     if len(json.dumps(prompt, ensure_ascii=False)) > 100000:
@@ -214,6 +231,28 @@ async def plan_story(history, clusters, facts, llm) -> StoryPlan:
             "전체 기획 요약이 입력 예산을 초과했습니다. 추가 계층 요약이 필요합니다"
         )
     return await _json(llm, STORY_RULES, prompt, validate)
+
+
+def _position_rules(order: int, total: int) -> list[str]:
+    rules = [
+        f"이 글은 한 편의 동화를 {total}장으로 나눈 것 중 {order}번째 장입니다. 독립된 이야기로 쓰지 마세요",
+        "story_so_far에 있는 장면·대사·문장을 되풀이하지 마세요",
+        "책 전체의 말투가 같도록 대사를 뺀 문장은 '~했어요', '~했답니다'로 끝내세요",
+        "current_scene의 일이 실제로 이루어지는 과정을 facts에 맞춰 행동으로 보여 주세요",
+    ]
+    if order == 1:
+        rules.append("배경과 주요 인물을 소개하고 중심 과제가 시작되게 하세요")
+    else:
+        rules.append(
+            "previous_ending 바로 다음 순간부터 이어서 쓰세요. 배경과 이미 나온 인물을 다시 소개하지 마세요"
+        )
+    if order == total:
+        rules.append("중심 과제와 지금까지의 일을 모아 이야기 전체를 마무리하세요")
+    else:
+        rules.append(
+            "이야기를 끝맺거나 교훈을 말하지 말고, 다음 장으로 이어지는 순간에서 멈추세요. next_scene은 미리 쓰지 마세요"
+        )
+    return rules
 
 
 async def write_chapter(
@@ -227,17 +266,22 @@ async def write_chapter(
 ) -> ChapterDraft:
     facts = facts if facts is not None else await summarize_cluster(cluster, llm)
     references = await retrieve_style_references("구연체 행동 중심 서술", k=1)
+    outline = plan.outline if plan else []
     prompt = {
         "task": "현재 장의 한국어 소설 본문을 600~1000자로 쓰세요. 코드·API 식별자는 동화 표현으로 옮기세요. 뒤 장의 사건이나 확인되지 않은 최종 완성을 앞당기지 마세요.",
         "story_plan": {
             "setting": plan.setting,
+            "premise": plan.premise,
             "characters": [c.role for c in plan.characters],
             "story_objects": list(plan.term_mapping.values()),
         }
         if plan
         else None,
         "order": order,
-        "title": plan.chapter_titles[order - 1] if plan else "장의 제목을 정하세요",
+        "title": outline[order - 1].title if plan else "장의 제목을 정하세요",
+        "story_so_far": [o.scene for o in outline[: order - 1]],
+        "current_scene": outline[order - 1].scene if plan else None,
+        "next_scene": outline[order].scene if order < len(outline) else None,
         "facts": facts,
         "event_grouping": [
             {
@@ -247,10 +291,12 @@ async def write_chapter(
             }
             for e in getattr(cluster, "events", [])
         ],
-        "previous_ending": previous[-1500:],
+        # 길게 넘기면 모델이 앞 장을 베끼므로 이어 쓸 만큼만 준다.
+        "previous_ending": previous[-300:],
         "style_references_not_development_evidence": references,
         "output_schema": {"title": "장 제목", "content": "소설 본문"},
         "final_rules": [
+            *(_position_rules(order, len(outline)) if plan else []),
             "현재 facts에 없는 작업은 세계관이나 용어 대응표에 있어도 서술하지 마세요",
             "기술명과 동화 표현을 병기하지 마세요. 도깨비 장인과 동화 사물의 한국어 이름만 쓰세요",
             "영어 알파벳을 한 글자도 사용하지 마세요. 내부 식별자와 실제 로그인은 본문에 쓰지 마세요",
@@ -275,7 +321,7 @@ async def write_chapter(
                     result = ChapterDraft.model_validate(_object(text))
                 else:
                     result = ChapterDraft(
-                        title=plan.chapter_titles[order - 1] if plan else "옛날 옛적",
+                        title=outline[order - 1].title if plan else "옛날 옛적",
                         content=text.strip(),
                     )
                 result.content = result.content.replace("\\n", "\n").strip()

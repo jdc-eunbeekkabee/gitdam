@@ -10,7 +10,12 @@ from app.llm.openrouter import OpenRouterClient
 from app.schemas.history import Commit, CommitCluster, RepoHistory
 from app.services.clustering import cluster_commits
 from app.services.github import CollectedHistory
-from app.services.storyteller import plan_story, summarize_cluster, write_chapter
+from app.services.storyteller import (
+    _position_rules,
+    plan_story,
+    summarize_cluster,
+    write_chapter,
+)
 
 
 def commits(n):
@@ -98,8 +103,10 @@ class FakeLLM:
                     "characters": [{"login": "dev", "role": "지도 장인"}],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
-                    "chapter_titles": [
-                        f"장 {i}" for i in range(len(value["chapters"]))
+                    "premise": "마을의 길을 잇는 일",
+                    "outline": [
+                        {"title": f"장 {i}", "scene": f"장면 {i}"}
+                        for i in range(len(value["chapters"]))
                     ],
                 }
             )
@@ -128,6 +135,9 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         assert chapter.content
         assert llm.inputs[-1]["previous_ending"] == "앞 장의 끝"
         assert llm.inputs[-1]["story_plan"]["characters"] == ["지도 장인"]
+        assert llm.inputs[-1]["story_so_far"] == ["장면 0"]
+        assert llm.inputs[-1]["current_scene"] == "장면 1"
+        assert llm.inputs[-1]["next_scene"] is None
 
     asyncio.run(run())
 
@@ -184,6 +194,14 @@ def test_fake_evidence_rejected_after_one_repair():
     with pytest.raises(ValueError, match="검증 실패: 사실 요약 근거 오류"):
         asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
     assert llm.calls == 2
+
+
+def test_only_last_chapter_concludes_the_story():
+    first, middle, last = (" ".join(_position_rules(n, 3)) for n in (1, 2, 3))
+    assert "소개하고" in first and "이어서" not in first
+    assert "이어서" in middle and "끝맺거나" in middle
+    assert "마무리하세요" in last
+    assert "마무리하세요" not in first + middle
 
 
 def test_technical_identifier_in_prose_is_repaired():
