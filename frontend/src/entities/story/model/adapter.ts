@@ -45,8 +45,9 @@ export function mapStory(value: unknown): Story {
   if (!Array.isArray(dto.chapters)) throw new Error("Invalid story chapters");
   const chapters = dto.chapters.map((value) => {
     const chapter = record(value);
-    if (typeof chapter.order !== "number" || !Number.isFinite(chapter.order) || !Array.isArray(chapter.images)) throw new Error("Invalid story chapter");
-    return { order: chapter.order, title: text(chapter.title), content: text(chapter.content), images: chapter.images.map(text) };
+    const images = chapter.images ?? [];
+    if (typeof chapter.order !== "number" || !Number.isFinite(chapter.order) || !Array.isArray(images)) throw new Error("Invalid story chapter");
+    return { order: chapter.order, title: text(chapter.title), content: text(chapter.content), images: images.map(text) };
   }).sort((a, b) => a.order - b.order);
   return {
     ...created,

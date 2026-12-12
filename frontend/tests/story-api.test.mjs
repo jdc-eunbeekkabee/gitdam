@@ -185,3 +185,15 @@ test("GET/SSE adapter orders chapters and images for the book viewer", () => {
   assert.deepEqual(mapped.pages.map((page) => page.src), ["https://assets/1.png", "https://assets/2.png", "https://assets/3.png"]);
   assert.equal(mapped.chapters[0].body, "하나");
 });
+
+test("GET/SSE adapter preserves text chapters without image fields", () => {
+  const mapped = mapStory({ ...dto("DONE"), chapters: [
+    { order: 2, title: "두 번째", content: "마지막 장" },
+    { order: 1, title: "첫 번째", content: "옛날 옛적에.\n\n새로운 이야기." },
+  ] });
+  assert.deepEqual(mapped.chapters.map(({ title, body }) => [title, body]), [
+    ["첫 번째", "옛날 옛적에.\n\n새로운 이야기."],
+    ["두 번째", "마지막 장"],
+  ]);
+  assert.deepEqual(mapped.pages, []);
+});
