@@ -257,6 +257,19 @@ def test_plan_chooses_from_one_theme_per_basis():
     assert [c["basis"] for c in candidates] == list(THEME_BASES)
 
 
+def test_character_who_is_not_a_contributor_is_dropped():
+    class Planner(FakeLLM):
+        async def generate(self, *, system, prompt):
+            plan = json.loads(await super().generate(system=system, prompt=prompt))
+            if "characters" in plan:
+                plan["characters"].append({"login": "하늬", "role": "조연"})
+            return json.dumps(plan)
+
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    plan = asyncio.run(plan_story(history, cluster_commits(history), [[]], Planner()))
+    assert [c.login for c in plan.characters] == ["dev"]
+
+
 def test_used_expressions_lists_only_phrases_written_twice():
     previous = "마당의 널과 표를 다시 짰어요. 마당의 널과 표를 옮겼어요."
     assert _used_expressions(previous) == ["마당의 널과 표를"]

@@ -276,10 +276,11 @@ async def plan_story(history, clusters, facts, llm) -> StoryPlan:
                 f"outline은 정확히 {len(clusters)}개여야 합니다 "
                 f"(받은 개수: {len(plan.outline)})"
             )
-        if unknown := [c.login for c in plan.characters if c.login not in authors]:
-            raise ValueError(
-                f"입력에 없는 기여자: {unknown}. login은 contributors에 있는 값만 그대로 쓰세요"
-            )
+        known = [c for c in plan.characters if c.login in authors]
+        if plan.characters and not known:
+            raise ValueError("입력에 없는 기여자. login은 contributors의 값만 쓰세요")
+        # 모델이 덧붙인 조연은 실제 기여자로 표시되지 않게 뺀다.
+        plan.characters = known
         return plan
 
     prompt = {
