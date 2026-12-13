@@ -42,14 +42,14 @@ API에서는 장마다 본문을 저장한 뒤 `DRAWING`으로 넘어간다. 그
 
 ```powershell
 # backend에서 실제 수집한 결과를 사용한다. 여러 유료 모델 호출이 실행된다.
-python -m app.llm.book_demo data/crawler/stock-lab --model qwen/qwen3.7-flash --output "$env:TEMP/gitdam-stock-lab-run"
+python -m app.llm.book_demo data/crawler/stock-lab --model upstage/solar-mini-4-5 --output "$env:TEMP/gitdam-stock-lab-run"
 ```
 
-실행 순서는 전체 사건의 근거 포함 사실 요약 → Qwen의 콘셉트·주요 사건·3~5장 목차 선정
+실행 순서는 전체 사건의 근거 포함 사실 요약 → 모델의 콘셉트·주요 사건·3~5장 목차 선정
 → 장별 근거 조회와 소설 생성이다. 제공자가 해당 모델을 지원하는지는 실행 시 확인한다.
 
 - `event_facts.json`: 모든 사건의 모델 요약과 인용 문서 ID.
-- `book_plan.json`: Qwen이 선정한 콘셉트·주요 사건·목차. 선택되지 않은 사건도 배경 후보 ID로 보존한다.
+- `book_plan.json`: 모델이 선정한 콘셉트·주요 사건·목차. 선택되지 않은 사건도 배경 후보 ID로 보존한다.
 - `chapters.json`, `novel.txt`: 실제 모델이 생성한 장별 본문과 합본.
 - `*.input.json`, `*.response.json`: 단계별 실제 입력·응답. 인증 헤더는 저장하지 않는다.
 - `*.validated.json`: 검증 통과한 사건 요약 캐시. 같은 입력·모델일 때 재사용한다.
@@ -65,14 +65,14 @@ python -m app.llm.book_demo data/crawler/stock-lab --model qwen/qwen3.7-flash --
 ## 사건 하나로 연결 확인
 
 저장된 GitHub API 분석 결과의 사건 하나와 근거 문서, 동화 문체 참고를 OpenRouter의
-Qwen에 전달해 짧은 소설을 생성하는 수동 확인 도구다. 새 URL부터 전체 책 생성까지의
+모델에 전달해 짧은 소설을 생성하는 수동 확인 도구다. 새 URL부터 전체 책 생성까지의
 자동 파이프라인을 시험하는 도구는 아니다. 후속 API 연결은 위의 API 연결 절을 참고한다.
 
 `.env` 또는 환경변수에 `OPENROUTER_API_KEY`를 설정한다. 키는 커밋하지 않는다.
 `backend`에서 실행한다. 실제 호출에는 모델 이용 비용이 발생할 수 있다.
 
 ```powershell
-python -m app.llm.smoke data/crawler/pesc-mate --model qwen/qwen3.7-flash --output "$env:TEMP/gitdam-novel-check"
+python -m app.llm.smoke data/crawler/pesc-mate --model upstage/solar-mini-4-5 --output "$env:TEMP/gitdam-novel-check"
 ```
 
 `--model`을 생략하면 `OPENROUTER_MODEL` 설정을 사용한다. 모델 제공 여부는 실행 시 확인한다.

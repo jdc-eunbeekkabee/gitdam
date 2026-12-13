@@ -5,11 +5,20 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from app.llm.base import ResponseTruncatedError
 from app.llm.openrouter import OpenRouterClient
 from app.schemas.history import Commit, CommitCluster, RepoHistory
 from app.services.clustering import cluster_commits
 from app.services.github import CollectedHistory
-from app.services.storyteller import plan_story, summarize_cluster, write_chapter
+from app.services.story_settings import pick_workplaces
+from app.services.storyteller import (
+    THEME_BASES,
+    _position_rules,
+    _used_expressions,
+    plan_story,
+    summarize_cluster,
+    write_chapter,
+)
 
 
 def commits(n):
@@ -89,6 +98,22 @@ class FakeLLM:
                     ]
                 }
             )
+        if "bases" in value:
+            return json.dumps(
+                {
+                    "candidates": [
+                        {
+                            "basis": basis,
+                            "theme": f"{basis} 이야기",
+                            "workplace": next(iter(value["workplaces"])),
+                            "likeness": "손님을 건네 준다",
+                            "central_object": "뱃삯 장부",
+                            "evidence": "기능 추가 기록",
+                        }
+                        for basis in value["bases"]
+                    ]
+                }
+            )
         if "chapters" in value:
             return json.dumps(
                 {
@@ -97,8 +122,16 @@ class FakeLLM:
                     "characters": [{"login": "dev", "role": "지도 장인"}],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
-                    "chapter_titles": [
-                        f"장 {i}" for i in range(len(value["chapters"]))
+                    "purpose": "길을 찾아 주는 서비스",
+                    "theme_basis": "목적",
+                    "premise": "마을의 길을 잇는 일",
+                    "outline": [
+                        {
+                            "title": f"장 {i}",
+                            "scene": f"장면 {i}",
+                            "change": f"변화 {i}",
+                        }
+                        for i in range(len(value["chapters"]))
                     ],
                 }
             )
@@ -116,14 +149,9 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         history.commits[0].message = "x" * 25001
         clusters = cluster_commits(history)
         llm = FakeLLM()
-        facts = [await summarize_cluster(c, llm) for c in clusters]
-        pieces = [
-            s["content"]
-            for p in llm.inputs
-            if "sources" in p
-            for s in p["sources"]
-            if s["id"] == "commit:0"
-        ]
+        facts = [await summarize_cluster(clusters[0], llm)]
+        pieces = [s["content"] for p in llm.inputs for s in p["sources"]]
+        facts.append(await summarize_cluster(clusters[1], llm))
         assert "".join(pieces) == history.commits[0].message
         plan = await plan_story(history, clusters, facts, llm)
         chapter = await write_chapter(
@@ -132,8 +160,63 @@ def test_summary_plan_and_chapter_share_context_and_all_long_text():
         assert chapter.content
         assert llm.inputs[-1]["previous_ending"] == "앞 장의 끝"
         assert llm.inputs[-1]["story_plan"]["characters"] == ["지도 장인"]
+        assert llm.inputs[-1]["story_so_far"] == ["장면 0"]
+        assert llm.inputs[-1]["current_scene"] == "장면 1"
+        assert llm.inputs[-1]["change"] == "변화 1"
+        assert llm.inputs[-1]["next_scene"] is None
 
     asyncio.run(run())
+
+
+def test_model_cites_short_ids_and_facts_keep_original_ids():
+    sha = "5ceda06b3725166af67325e28041c9b4fe96087c"
+    cluster = CommitCluster(commits=commits(2))
+    cluster.commits[1].sha = sha
+    llm = FakeLLM()
+    facts = asyncio.run(summarize_cluster(cluster, llm))
+    assert [s["id"] for s in llm.inputs[0]["sources"]] == ["s1", "s2"]
+    assert facts[0]["source_ids"] == ["commit:0", f"commit:{sha}"]
+
+
+@pytest.mark.parametrize("key", ["content", "name"])
+def test_fact_with_renamed_statement_key_is_accepted(key):
+    class Renamed:
+        async def generate(self, **kwargs):
+            return json.dumps({"facts": [{key: "길을 추가", "source_ids": ["s1"]}]})
+
+    facts = asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), Renamed()))
+    assert facts == [{"statement": "길을 추가", "source_ids": ["commit:0"]}]
+
+
+def test_format_error_names_the_field_without_the_response():
+    class Wrong:
+        async def generate(self, *, system, prompt):
+            if "theme_candidates" in json.loads(prompt):
+                return json.dumps({"title": "새어 나가면 안 되는 본문"})
+            return await FakeLLM().generate(system=system, prompt=prompt)
+
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    with pytest.raises(ValueError, match="characters: missing") as error:
+        asyncio.run(plan_story(history, cluster_commits(history), [[]], Wrong()))
+    assert "새어 나가면" not in str(error.value)
+
+
+def test_truncated_response_is_requested_again_shorter():
+    class Long:
+        prompts = ()
+
+        async def generate(self, *, system, prompt):
+            self.prompts += (json.loads(prompt),)
+            if len(self.prompts) == 1:
+                raise ResponseTruncatedError("잘림")
+            return json.dumps(
+                {"facts": [{"statement": "길을 추가", "source_ids": ["s1"]}]}
+            )
+
+    llm = Long()
+    facts = asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
+    assert facts[0]["statement"] == "길을 추가"
+    assert "잘렸습니다" in llm.prompts[1]["validation_error"]
 
 
 def test_fake_evidence_rejected_after_one_repair():
@@ -147,9 +230,106 @@ def test_fake_evidence_rejected_after_one_repair():
             )
 
     llm = Bad()
-    with pytest.raises(ValueError, match="검증"):
+    with pytest.raises(ValueError, match="검증 실패: 사실 요약 근거 오류"):
         asyncio.run(summarize_cluster(CommitCluster(commits=commits(1)), llm))
     assert llm.calls == 2
+
+
+def test_plan_receives_readme_intro_without_badges():
+    history = CollectedHistory(
+        repo="a/b",
+        commits=commits(1),
+        repository={
+            "readme": "# 길잡이\n\n![Java](https://img/java)\n"
+            "[![CI](https://img/ci)](https://ci)\n<p>길을 찾아 주는 서비스</p>"
+        },
+    )
+    llm = FakeLLM()
+    asyncio.run(plan_story(history, cluster_commits(history), [[]], llm))
+    assert (
+        llm.inputs[0]["readme_purpose_reference_only"]
+        == "# 길잡이\n길을 찾아 주는 서비스"
+    )
+
+
+def test_plan_chooses_from_one_theme_per_basis():
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    llm = FakeLLM()
+    asyncio.run(plan_story(history, cluster_commits(history), [[]], llm))
+    candidates = llm.inputs[-1]["theme_candidates"]
+    assert [c["basis"] for c in candidates] == list(THEME_BASES)
+
+
+def test_workplaces_differ_by_repo_but_stay_fixed_for_the_same_commit():
+    first = pick_workplaces("a/b:1")
+    assert len(first) == 16
+    assert first == pick_workplaces("a/b:1")
+    assert first != pick_workplaces("c/d:1")
+
+
+def test_character_who_is_not_a_contributor_is_dropped():
+    class Planner(FakeLLM):
+        async def generate(self, *, system, prompt):
+            plan = json.loads(await super().generate(system=system, prompt=prompt))
+            if "characters" in plan:
+                plan["characters"].append({"login": "하늬", "role": "조연"})
+            return json.dumps(plan)
+
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    plan = asyncio.run(plan_story(history, cluster_commits(history), [[]], Planner()))
+    assert [c.login for c in plan.characters] == ["dev"]
+
+
+def test_used_expressions_lists_only_phrases_written_twice():
+    previous = "마당의 널과 표를 다시 짰어요. 마당의 널과 표를 옮겼어요."
+    assert _used_expressions(previous) == ["마당의 널과 표를"]
+
+
+def test_only_last_chapter_concludes_the_story():
+    first, middle, last = (" ".join(_position_rules(n, 3)) for n in (1, 2, 3))
+    assert "소개하고" in first and "이어서" not in first
+    assert "이어서" in middle and "끝맺거나" in middle
+    assert "마무리하세요" in last
+    assert "마무리하세요" not in first + middle
+
+
+def test_chapter_repeating_earlier_text_is_rewritten():
+    old = "다솜은 산지기 돌쇠를 찾아가 길을 물었어요."
+
+    class Writer:
+        def __init__(self):
+            self.inputs = []
+
+        async def generate(self, *, system, prompt):
+            self.inputs.append(json.loads(prompt))
+            return (
+                f"{old} 문이 열렸어요." if len(self.inputs) == 1 else "새벽이 왔어요."
+            )
+
+    writer = Writer()
+    result = asyncio.run(
+        write_chapter(CommitCluster(commits=commits(1)), writer, facts=[], previous=old)
+    )
+    assert result.content == "새벽이 왔어요."
+    assert "돌쇠를 찾아가 길을" in writer.inputs[1]["reused_expressions"]
+
+
+def test_rewrite_stops_after_two_tries_and_keeps_the_text():
+    old = "다솜은 산지기 돌쇠를 찾아가 길을 물었어요."
+
+    class Copier:
+        calls = 0
+
+        async def generate(self, **kwargs):
+            self.calls += 1
+            return old
+
+    writer = Copier()
+    result = asyncio.run(
+        write_chapter(CommitCluster(commits=commits(1)), writer, facts=[], previous=old)
+    )
+    assert result.content == old
+    assert writer.calls == 3
 
 
 def test_technical_identifier_in_prose_is_repaired():
@@ -210,7 +390,8 @@ def test_openrouter_completion_validation(finish, text):
         assert asyncio.run(client.generate(system="system", prompt="prompt")) == text
         assert client.usage[0]["cost"] == 0.01
     else:
-        with pytest.raises(RuntimeError):
+        reason = "한도에서 잘렸" if finish == "length" else "비어 있거나"
+        with pytest.raises(RuntimeError, match=reason):
             asyncio.run(client.generate(system="system", prompt="prompt"))
 
 

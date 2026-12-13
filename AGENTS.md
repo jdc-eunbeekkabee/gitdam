@@ -60,7 +60,7 @@
 
 ## 사용자 작업 맥락
 
-- 이후 사용자 결정: 수집·전처리는 `backend/app/crawler/`에 구현한다. LLM은 OpenRouter + Qwen으로 변경됐으며 정확한 모델 ID는 미확인이다.
+- 이후 사용자 결정: 수집·전처리는 `backend/app/crawler/`에 구현한다. LLM은 OpenRouter + Solar(`upstage/solar-mini-4-5`)를 쓴다. 2026-12-13에 Qwen에서 변경했다.
 - URL을 받아 전체 커밋을 분석하는 기능 구현을 요청했다. 현재는 기존 스냅샷 보강 CLI만 있으며 URL 단독 실행 CLI는 후속 구현 대상이다.
 - 추가 명세: 수집·전처리 담당은 URL에서 LLM/RAG 전달 JSON까지 담당한다. Repository·README·Commit·Contributors·PR·Issue·Languages가 P0다.
 - 결과의 주요 키는 `repository`, `collection`, `statistics`, `contributors`, `events`, `documents`다. RAG 문서에는 출처 URL을 보존한다.

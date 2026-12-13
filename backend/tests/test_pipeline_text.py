@@ -34,6 +34,22 @@ class Model:
                     ]
                 }
             )
+        if "bases" in value:
+            return json.dumps(
+                {
+                    "candidates": [
+                        {
+                            "basis": basis,
+                            "theme": f"{basis} 이야기",
+                            "workplace": next(iter(value["workplaces"])),
+                            "likeness": "손님을 건네 준다",
+                            "central_object": "뱃삯 장부",
+                            "evidence": "기능 추가 기록",
+                        }
+                        for basis in value["bases"]
+                    ]
+                }
+            )
         if "chapters" in value:
             return json.dumps(
                 {
@@ -42,7 +58,21 @@ class Model:
                     "characters": [],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
-                    "chapter_titles": ["처음", "다음"],
+                    "purpose": "길을 찾아 주는 서비스",
+                    "theme_basis": "목적",
+                    "premise": "마을의 길을 잇는 일",
+                    "outline": [
+                        {
+                            "title": "처음",
+                            "scene": "첫 길을 그린다",
+                            "change": "길이 생긴다",
+                        },
+                        {
+                            "title": "다음",
+                            "scene": "길을 이어 그린다",
+                            "change": "이어진다",
+                        },
+                    ],
                 }
             )
         return json.dumps(

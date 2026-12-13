@@ -47,7 +47,7 @@ async def generate_story(
                 plan=plan,
                 facts=facts[order - 1],
                 order=order,
-                previous=chapters[-1].content if chapters else "",
+                previous="\n".join(c.content for c in chapters),
             )
             chapters.append(
                 ChapterDoc(
