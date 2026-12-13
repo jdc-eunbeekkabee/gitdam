@@ -10,6 +10,7 @@ from app.llm.openrouter import OpenRouterClient
 from app.schemas.history import Commit, CommitCluster, RepoHistory
 from app.services.clustering import cluster_commits
 from app.services.github import CollectedHistory
+from app.services.story_settings import pick_workplaces
 from app.services.storyteller import (
     THEME_BASES,
     _position_rules,
@@ -104,7 +105,8 @@ class FakeLLM:
                         {
                             "basis": basis,
                             "theme": f"{basis} 이야기",
-                            "setting": "나루터",
+                            "workplace": next(iter(value["workplaces"])),
+                            "likeness": "손님을 건네 준다",
                             "central_object": "뱃삯 장부",
                             "evidence": "기능 추가 기록",
                         }
@@ -120,6 +122,7 @@ class FakeLLM:
                     "characters": [{"login": "dev", "role": "지도 장인"}],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
+                    "purpose": "길을 찾아 주는 서비스",
                     "theme_basis": "목적",
                     "premise": "마을의 길을 잇는 일",
                     "outline": [
@@ -255,6 +258,13 @@ def test_plan_chooses_from_one_theme_per_basis():
     asyncio.run(plan_story(history, cluster_commits(history), [[]], llm))
     candidates = llm.inputs[-1]["theme_candidates"]
     assert [c["basis"] for c in candidates] == list(THEME_BASES)
+
+
+def test_workplaces_differ_by_repo_but_stay_fixed_for_the_same_commit():
+    first = pick_workplaces("a/b:1")
+    assert len(first) == 16
+    assert first == pick_workplaces("a/b:1")
+    assert first != pick_workplaces("c/d:1")
 
 
 def test_character_who_is_not_a_contributor_is_dropped():

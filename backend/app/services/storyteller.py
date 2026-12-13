@@ -8,6 +8,7 @@ from app.llm.base import LLMClient, ResponseTruncatedError
 from app.rag.retriever import retrieve_style_references
 from app.schemas.history import CommitCluster, RepoHistory
 from app.schemas.story import ChapterDoc, Character
+from app.services.story_settings import pick_workplaces
 
 
 class ChapterDraft(BaseModel):
@@ -24,7 +25,8 @@ class StoryFrame(BaseModel):
 class ThemeCandidate(BaseModel):
     basis: str = Field(min_length=1)
     theme: str = Field(min_length=1)
-    setting: str = Field(min_length=1)
+    workplace: str = Field(min_length=1)
+    likeness: str = Field(min_length=1)
     central_object: str = Field(min_length=1)
     evidence: str = Field(min_length=1)
 
@@ -36,6 +38,7 @@ class ChapterOutline(BaseModel):
 
 
 class StoryPlan(StoryFrame):
+    purpose: str = Field(min_length=1)
     theme_basis: str = Field(min_length=1)
     setting: str = Field(min_length=1)
     premise: str = Field(min_length=1)
@@ -224,33 +227,40 @@ def _readme_intro(history) -> str:
     return re.sub(r"\s*\n\s*", "\n", text).strip()[:3000]
 
 
-async def propose_themes(material: dict, llm) -> list[ThemeCandidate]:
+async def propose_themes(
+    material: dict, workplaces: dict[str, str], llm
+) -> list[ThemeCandidate]:
     """기준마다 주제 후보를 하나씩 만든다."""
 
     def validate(value):
         found = [ThemeCandidate.model_validate(c) for c in value["candidates"]]
         if {c.basis for c in found} != set(THEME_BASES):
             raise ValueError(f"basis마다 후보를 하나씩 쓰세요: {list(THEME_BASES)}")
+        if any(c.workplace not in workplaces for c in found):
+            raise ValueError(f"workplace는 다음 중에서만 고르세요: {list(workplaces)}")
         return found
 
     return await _json(
         llm,
         STORY_RULES,
         {
-            "task": "이 프로젝트로 쓸 동화의 주제 후보를 기준마다 하나씩, 서로 전혀 다른 이야기로 만드세요. theme은 '누가 무엇을 이루려 하고, 무엇이 어렵고, 끝에 무엇이 달라지는지'를 한 문장으로 적으세요. 어려움은 facts에서 실제로 고치거나 바꾼 일에서만 찾으세요. setting과 central_object는 이 프로젝트가 하는 일과 닮은 옛 한국의 일터와 그 일에 쓰는 물건으로, 후보마다 다르게 고르세요. evidence에는 근거가 된 facts를 한 가지만 골라 40자 이내로 줄여 적으세요. README의 실제 사람 이름은 쓰지 마세요.",
+            "task": "이 프로젝트로 쓸 동화의 주제 후보를 기준마다 하나씩, 서로 전혀 다른 이야기로 만드세요. 먼저 README와 facts를 근거로 purpose에 이 프로젝트가 누구에게 무엇을 해 주는지 한 문장으로 적으세요. 네 후보는 모두 이 purpose를 이루어 가는 이야기이고, basis는 그 길에서 무엇에 초점을 두는지만 다릅니다. theme은 '누가 누구를 위해 무엇을 이루려 하고, 무엇이 어렵고, 끝에 그 사람들에게 무엇이 달라지는지'를 한 문장으로 적으세요. 어려움은 facts에서 실제로 고치거나 바꾼 일에서만 찾으세요. workplace는 workplaces의 이름 가운데 이 프로젝트가 하는 일과 일하는 방식이 가장 닮은 곳으로, 후보마다 다르게 고르세요. likeness에는 그 일터의 누가 손님에게 무엇을 해 주는 것이 purpose의 무엇에 해당하는지 짝지어 적으세요. 여러 사람이 나누어 일한다는 것처럼 어느 일터에나 있는 점은 닮은 점이 아닙니다. central_object는 그 일터의 물건에서 고르세요. evidence에는 근거가 된 facts를 한 가지만 골라 40자 이내로 줄여 적으세요. README의 실제 사람 이름은 쓰지 마세요.",
             "bases": THEME_BASES,
+            "workplaces": workplaces,
             **material,
             "output_schema": {
+                "purpose": "누구에게 무엇을 해 주는 프로젝트인지",
                 "candidates": [
                     {
                         "basis": basis,
                         "evidence": "근거가 된 기록 한 가지",
-                        "theme": "누가 무엇을 이루려 하고, 무엇이 어렵고, 끝에 무엇이 달라지는지",
-                        "setting": "이야기의 무대",
+                        "workplace": "workplaces의 이름",
+                        "likeness": "그 일터의 일과 purpose의 닮은 점",
+                        "theme": "누가 누구를 위해 무엇을 이루려 하고, 무엇이 어렵고, 끝에 무엇이 달라지는지",
                         "central_object": "이야기를 이끄는 물건",
                     }
                     for basis in THEME_BASES
-                ]
+                ],
             },
         },
         validate,
@@ -283,13 +293,16 @@ async def plan_story(history, clusters, facts, llm) -> StoryPlan:
         plan.characters = known
         return plan
 
+    workplaces = pick_workplaces(f"{history.repo}:{history.commits[-1].sha}")
+    themes = await propose_themes(material, workplaces, llm)
     prompt = {
-        "task": "theme_candidates 가운데 facts의 근거가 가장 뚜렷하고 이 프로젝트에만 어울리는 것을 하나 골라, 처음부터 끝까지 이어지는 한국 전래동화 한 편의 줄거리를 만드세요. 장마다 따로 끝나는 이야기 모음이 아닙니다. theme_basis에는 고른 후보의 basis를 적고, setting과 premise는 그 후보를 다듬어 적으세요. premise는 '누가 무엇을 이루려 하고, 무엇이 어렵고, 끝에 무엇이 달라지는지'가 쉬운 말로 드러나야 합니다. outline은 주어진 장 순서와 장 수를 유지해 output_schema와 같은 개수로 적으세요. scene에는 그 장의 facts에서 가장 중요한 변화 한두 가지를 골라 누가 무엇을 새로 만들거나 고치거나 바꾸었는지 동화 사물로 한두 문장 적고, change에는 그 일로 앞 장과 무엇이 달라졌는지 적으세요. 장마다 장소·행동·물건과 앞에 나서는 인물을 바꾸고 같은 장면을 되풀이하지 마세요. 첫 장에서 과제가 시작되고 마지막 장에서만 이야기를 마무리하세요. 제목에는 장 번호를 붙이지 마세요. 캐릭터 role에 고유한 한국어 이름·외형·역할을 반드시 적고 주요 기여자만 선택하세요. login은 내부 식별용입니다. README의 실제 사람 이름은 쓰지 마세요. 교훈은 인품 평가가 아닌 이야기 주제로 적으세요. 기술 개념은 term_mapping에서 한국어 사물로 대응시키고 현대 기술명을 그대로 부르지 마세요. term_mapping은 책 전체에서 되풀이되는 핵심 개념 8개만, output_schema의 칸 수에 맞춰 키와 값 모두 짧은 명사로 적고 facts 문장을 옮겨 적지 마세요.",
+        "task": "purpose에 이 프로젝트가 누구에게 무엇을 해 주는지 적고, theme_candidates 가운데 purpose가 가장 잘 드러나고 facts의 근거가 뚜렷한 것을 하나 골라, 처음부터 끝까지 이어지는 한국 전래동화 한 편의 줄거리를 만드세요. 장마다 따로 끝나는 이야기 모음이 아닙니다. theme_basis에는 고른 후보의 basis를 적으세요. setting은 그 후보의 workplace에서 사람들이 일하는 모습으로 적고, 장면은 그 일터의 tools와 일하는 순서로 만드세요. 그 일터의 일과 상관없는 흔한 소품으로 장면을 채우지 마세요. premise는 '누가 누구를 위해 무엇을 이루려 하고, 무엇이 어렵고, 끝에 무엇이 달라지는지'가 쉬운 말로 드러나고, premise만 읽어도 purpose를 짐작할 수 있어야 합니다. 도구를 만들고 고치는 일에서 그치지 말고, 그 덕분에 도움을 받는 손님이 첫 장부터 마지막 장까지 이야기에 나오게 하세요. outline은 주어진 장 순서와 장 수를 유지해 output_schema와 같은 개수로 적으세요. scene에는 그 장의 facts에서 가장 중요한 변화 한두 가지를 골라 누가 무엇을 새로 만들거나 고치거나 바꾸었는지 동화 사물로 한두 문장 적고, change에는 그 일로 앞 장과 무엇이 달라졌는지 적으세요. 장마다 장소·행동·물건과 앞에 나서는 인물을 바꾸고 같은 장면을 되풀이하지 마세요. 첫 장에서 과제가 시작되고 마지막 장에서만 이야기를 마무리하세요. 제목에는 장 번호를 붙이지 마세요. 캐릭터 role에 고유한 한국어 이름·외형과 그 일터에서 맡은 일을 반드시 적고 주요 기여자만 선택하세요. 이름끼리 같은 글자를 돌려쓰지 마세요. login은 내부 식별용입니다. README의 실제 사람 이름은 쓰지 마세요. 교훈은 인품 평가가 아닌 이야기 주제로 적으세요. 기술 개념은 term_mapping에서 한국어 사물로 대응시키고 현대 기술명을 그대로 부르지 마세요. term_mapping은 책 전체에서 되풀이되는 핵심 개념 8개만, output_schema의 칸 수에 맞춰 키와 값 모두 짧은 명사로 적고 facts 문장을 옮겨 적지 마세요.",
         **material,
         "theme_candidates": [
-            c.model_dump() for c in await propose_themes(material, llm)
+            {**c.model_dump(), "tools": workplaces[c.workplace]} for c in themes
         ],
         "output_schema": {
+            "purpose": "누구에게 무엇을 해 주는 프로젝트인지",
             "theme_basis": "고른 후보의 basis",
             "title": "책 제목",
             "setting": "세계관",

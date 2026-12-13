@@ -41,7 +41,8 @@ class Model:
                         {
                             "basis": basis,
                             "theme": f"{basis} 이야기",
-                            "setting": "나루터",
+                            "workplace": next(iter(value["workplaces"])),
+                            "likeness": "손님을 건네 준다",
                             "central_object": "뱃삯 장부",
                             "evidence": "기능 추가 기록",
                         }
@@ -57,6 +58,7 @@ class Model:
                     "characters": [],
                     "moral": "함께 가꾸기",
                     "term_mapping": {},
+                    "purpose": "길을 찾아 주는 서비스",
                     "theme_basis": "목적",
                     "premise": "마을의 길을 잇는 일",
                     "outline": [
