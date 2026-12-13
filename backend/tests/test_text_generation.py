@@ -185,6 +185,19 @@ def test_fact_with_renamed_statement_key_is_accepted(key):
     assert facts == [{"statement": "길을 추가", "source_ids": ["commit:0"]}]
 
 
+def test_format_error_names_the_field_without_the_response():
+    class Wrong:
+        async def generate(self, *, system, prompt):
+            if "theme_candidates" in json.loads(prompt):
+                return json.dumps({"title": "새어 나가면 안 되는 본문"})
+            return await FakeLLM().generate(system=system, prompt=prompt)
+
+    history = RepoHistory(repo="a/b", commits=commits(1))
+    with pytest.raises(ValueError, match="characters: missing") as error:
+        asyncio.run(plan_story(history, cluster_commits(history), [[]], Wrong()))
+    assert "새어 나가면" not in str(error.value)
+
+
 def test_truncated_response_is_requested_again_shorter():
     class Long:
         prompts = ()

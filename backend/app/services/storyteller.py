@@ -2,7 +2,7 @@ import json
 import re
 from collections import Counter
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.llm.base import LLMClient, ResponseTruncatedError
 from app.rag.retriever import retrieve_style_references
@@ -83,6 +83,20 @@ def _object(text: str) -> dict:
     return value
 
 
+def _reason(exc: Exception) -> str:
+    """모델이 고칠 수 있게 틀린 곳을 알려 준다. 로그에도 남으므로 응답 내용은 넣지 않는다."""
+    if type(exc) is ValueError:
+        return str(exc)
+    detail = type(exc).__name__
+    if isinstance(exc, ValidationError):
+        detail = ", ".join(
+            f"{'.'.join(map(str, e['loc']))}: {e['type']}" for e in exc.errors()[:5]
+        )
+    elif isinstance(exc, json.JSONDecodeError):
+        detail = f"JSON 문법 오류 {exc.lineno}행 {exc.colno}열"
+    return f"출력 형식이 output_schema와 다릅니다 ({detail}). 완전한 JSON 객체를 다시 반환하세요"
+
+
 async def _json(llm, system, prompt, validate):
     error = None
     previous_response = None
@@ -116,11 +130,7 @@ async def _json(llm, system, prompt, validate):
             AttributeError,
         ) as exc:
             previous_response = text
-            error = (
-                str(exc)
-                if type(exc) is ValueError
-                else "출력 형식 또는 근거 연결을 확인하고 완전한 JSON 객체를 다시 반환하세요"
-            )
+            error = _reason(exc)
     raise ValueError(f"모델 응답의 형식·근거 검증 실패: {error}")
 
 
